@@ -1,15 +1,17 @@
 import type { Plan, Student, User } from "@/domain/types";
 
 /**
- * Data access port. The prototype uses an in-memory mock adapter;
- * a Supabase adapter can implement the same interface later.
+ * Data access port. The UI depends only on this interface.
+ * Adapters: Supabase (real backend) and an in-memory mock (offline demo).
  */
 export interface CoachRepository {
-  authenticate(username: string, password: string): User | null;
-  getUser(userId: string): User | null;
-  listPlans(): Plan[];
-  getPlan(planId: string): Plan | null;
-  listStudents(): Student[];
-  getStudent(studentId: string): Student | null;
-  getStudentByUserId(userId: string): Student | null;
+  signIn(email: string, password: string): Promise<User | null>;
+  signOut(): Promise<void>;
+  currentUser(): Promise<User | null>;
+  listPlans(): Promise<Plan[]>;
+  /** Students of the signed-in coach. */
+  listStudents(): Promise<Student[]>;
+  getStudent(studentId: string): Promise<Student | null>;
+  /** Student record of the signed-in student. */
+  getMyStudent(): Promise<Student | null>;
 }

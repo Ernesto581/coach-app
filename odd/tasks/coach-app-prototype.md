@@ -25,3 +25,5 @@ Objective: clickable prototype of a personal-trainer app to show the client. Bra
 
 - L1 (2026-12-09) User request: "vamos a crearla crea un repo nuevo para esto y hagamos una idea inicial".
 - L2 Decision: Next.js + TypeScript + Tailwind, mock in-memory data behind a repository port so Supabase can replace it later.
+- L3 (2026-12-09) User request: "crea un repo nuevo para el, y crea su proyecto en supabase y todo". Created private GitHub repo Ernesto581/coach-app; paused Supabase project "mogote" (user chose "Pausar mogote") to free a slot; created Supabase project coach-app (sa-east-1).
+- L4 Schema + RLS migration applied, demo data seeded, app wired to Supabase auth and data (mock adapter kept as offline fallback). RLS probes (rolled back): anon reads 0 students/progress and 4 plans; a student reads only her own rows, cannot insert another student's progress (42501), cannot update her membership or self-promote to coach (0 rows); coach reads all 3 students. Browser: coach login loads students from Supabase. Security advisor: only "leaked password protection disabled" (dashboard setting).

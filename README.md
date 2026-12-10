@@ -9,16 +9,21 @@ Clickable prototype of a web app (installable on phones, no app store) for a per
 - **Student view** (`/student`): plan, membership due date, weight progress chart and routine by day.
 - **Coach view** (`/coach`): students list with membership status, and each student's detail.
 
-Demo accounts (password `demo123`): `santiago` (coach), `lucia`, `martina`, `camila` (students).
-
 ## Run it
 
 ```bash
+cp .env.example .env.local   # fill in the Supabase URL and publishable key
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Without `.env.local` the app runs in offline demo mode with mock data (accounts `santiago@demo.test`, `lucia@demo.test`, `martina@demo.test`, `camila@demo.test`, password `demo123`).
+
+## Backend (Supabase)
+
+- `supabase/migrations/` holds the schema. Every table has Row Level Security: students only read their own data, the coach manages only their own students and plans, and the plans table is publicly readable for the landing page.
+- `supabase/seed.sql` creates the demo accounts and data. Set the password first with `select set_config('app.demo_password', '<password>', false);`.
+- Roles live in `public.profiles` and are assigned by an admin (SQL), never by the client.
 
 ## Architecture
 
@@ -26,17 +31,18 @@ Open http://localhost:3000.
 src/
   domain/          Entities and pure rules (membership status)
   application/     CoachRepository port
-  infrastructure/  Mock in-memory adapter (demo data)
-  lib/             Repository wiring and demo session
+  infrastructure/  Supabase adapter and offline mock adapter
+  lib/             Repository wiring, session and query hooks
   config/brand.ts  Trainer name, logo initials, WhatsApp number
   components/      UI pieces
   app/             Routes (Next.js App Router)
 ```
 
-The UI only talks to `CoachRepository`. Replacing the mock with a real backend (e.g. Supabase) means writing a new adapter and changing `src/lib/repository.ts`.
+The UI only talks to `CoachRepository`; `src/lib/repository.ts` picks the Supabase adapter when the env vars are set.
 
-## Prototype limits
+## Not done yet
 
-- Data is hard-coded and resets on reload; nothing is persisted.
-- The session lives in `localStorage` and passwords are plain demo values. This is **not** real authentication; a real backend must replace it before storing real student data.
+- The coach cannot yet create students, routines or plans from the app (data is loaded with SQL).
+- Students cannot yet log their weight from the app (the database already allows it).
+- Public sign-ups should be disabled in the Supabase dashboard (Authentication > Sign In / Providers) so only the coach adds accounts.
 - The WhatsApp number in `src/config/brand.ts` is a placeholder.

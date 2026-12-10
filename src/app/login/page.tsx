@@ -3,24 +3,31 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Logo } from "@/components/Header";
-import { repository } from "@/lib/repository";
-import { saveSession } from "@/lib/session";
+import { repository, usingMockData } from "@/lib/repository";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const user = repository.authenticate(username, password);
-    if (!user) {
-      setError("Usuario o contraseña incorrectos.");
-      return;
+    setError("");
+    setLoading(true);
+    try {
+      const user = await repository.signIn(email, password);
+      if (!user) {
+        setError("Email o contraseña incorrectos.");
+        return;
+      }
+      router.push(user.role === "coach" ? "/coach" : "/student");
+    } catch {
+      setError("No pudimos conectar. Probá de nuevo en unos segundos.");
+    } finally {
+      setLoading(false);
     }
-    saveSession(user.id);
-    router.push(user.role === "coach" ? "/coach" : "/student");
   }
 
   return (
@@ -32,11 +39,12 @@ export default function LoginPage() {
         <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-border bg-surface p-6">
           <h1 className="font-display text-3xl font-bold italic">Ingresar</h1>
           <label className="block text-sm">
-            <span className="text-muted">Usuario</span>
+            <span className="text-muted">Email</span>
             <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               autoCapitalize="none"
               required
               className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none focus:border-accent"
@@ -53,16 +61,31 @@ export default function LoginPage() {
               className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none focus:border-accent"
             />
           </label>
-          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-          <button type="submit" className="w-full rounded-lg bg-accent px-4 py-2.5 font-semibold text-accent-ink">
-            Entrar
+          {error && (
+            <p className="text-sm text-danger" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-accent px-4 py-2.5 font-semibold text-accent-ink disabled:opacity-60"
+          >
+            {loading ? "Entrando…" : "Entrar"}
           </button>
         </form>
-        <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-xs text-muted">
-          <p className="font-semibold text-foreground">Cuentas de demostración</p>
-          <p className="mt-1">Entrenador: <code>santiago</code> · Alumnas: <code>lucia</code>, <code>martina</code>, <code>camila</code></p>
-          <p>Contraseña para todas: <code>demo123</code></p>
-        </div>
+        {usingMockData && (
+          <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-xs text-muted">
+            <p className="font-semibold text-foreground">Modo demo sin conexión</p>
+            <p className="mt-1">
+              Entrenador: <code>santiago@demo.test</code> · Alumnas: <code>lucia@demo.test</code>, <code>martina@demo.test</code>,{" "}
+              <code>camila@demo.test</code>
+            </p>
+            <p>
+              Contraseña: <code>demo123</code>
+            </p>
+          </div>
+        )}
       </div>
     </main>
   );

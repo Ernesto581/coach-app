@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { brand } from "@/config/brand";
-import { clearSession } from "@/lib/session";
+import { repository } from "@/lib/repository";
 
 export function Logo() {
   return (
@@ -26,8 +26,8 @@ export function Header({ userName }: { userName?: string }) {
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-muted sm:inline">{userName}</span>
             <button
-              onClick={() => {
-                clearSession();
+              onClick={async () => {
+                await repository.signOut();
                 router.push("/login");
               }}
               className="rounded-lg border border-border px-3 py-1.5 hover:bg-surface-2"

@@ -4,39 +4,37 @@ import { useEffect, useState } from "react";
 import type { User } from "@/domain/types";
 import { repository } from "./repository";
 
-/**
- * Demo session stored in localStorage. NOT secure: a real backend
- * (e.g. Supabase Auth) replaces this before any real student data exists.
- */
-const KEY = "coach-app:session";
-
-export function saveSession(userId: string) {
-  try {
-    localStorage.setItem(KEY, userId);
-  } catch {
-    /* storage unavailable: session lasts only for this page */
-  }
-}
-
-export function clearSession() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
 /** Returns `undefined` while loading, `null` when signed out. */
 export function useSession(): User | null | undefined {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   useEffect(() => {
-    let id: string | null = null;
-    try {
-      id = localStorage.getItem(KEY);
-    } catch {
-      id = null;
-    }
-    setUser(id ? repository.getUser(id) : null);
+    let alive = true;
+    repository
+      .currentUser()
+      .catch(() => null)
+      .then((u) => alive && setUser(u));
+    return () => {
+      alive = false;
+    };
   }, []);
   return user;
+}
+
+export type AsyncState<T> = { status: "loading" } | { status: "error" } | { status: "ready"; data: T };
+
+/** Runs a repository query once per key change. */
+export function useQuery<T>(load: () => Promise<T>, key: string): AsyncState<T> {
+  const [state, setState] = useState<AsyncState<T>>({ status: "loading" });
+  useEffect(() => {
+    let alive = true;
+    setState({ status: "loading" });
+    load()
+      .then((data) => alive && setState({ status: "ready", data }))
+      .catch(() => alive && setState({ status: "error" }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return state;
 }

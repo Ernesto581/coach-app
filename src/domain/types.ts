@@ -2,9 +2,7 @@ export type Role = "coach" | "student";
 
 export interface User {
   id: string;
-  username: string;
-  /** Demo only. A real backend never stores or exposes plain passwords. */
-  password: string;
+  email: string;
   role: Role;
   name: string;
 }
@@ -51,6 +49,7 @@ export interface Student {
   name: string;
   goal: string;
   planId: string;
+  planName?: string;
   /** ISO date (YYYY-MM-DD) when the current membership fee expires. */
   membershipDueDate: string;
   routine: Routine;

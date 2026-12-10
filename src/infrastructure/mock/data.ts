@@ -17,11 +17,13 @@ function series(start: number, weeklyDelta: number, weeks: number, waistStart?: 
   }));
 }
 
+export const DEMO_PASSWORD = "demo123";
+
 export const users: User[] = [
-  { id: "u-coach", username: "santiago", password: "demo123", role: "coach", name: "Santiago" },
-  { id: "u-lucia", username: "lucia", password: "demo123", role: "student", name: "Lucía Fernández" },
-  { id: "u-martina", username: "martina", password: "demo123", role: "student", name: "Martina Gómez" },
-  { id: "u-camila", username: "camila", password: "demo123", role: "student", name: "Camila Ruiz" },
+  { id: "u-coach", email: "santiago@demo.test", role: "coach", name: "Santiago" },
+  { id: "u-lucia", email: "lucia@demo.test", role: "student", name: "Lucía Fernández" },
+  { id: "u-martina", email: "martina@demo.test", role: "student", name: "Martina Gómez" },
+  { id: "u-camila", email: "camila@demo.test", role: "student", name: "Camila Ruiz" },
 ];
 
 export const plans: Plan[] = [

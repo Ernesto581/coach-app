@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { Student } from "@/domain/types";
-import { repository } from "@/lib/repository";
 import { MembershipBadge } from "./MembershipBadge";
 import { ProgressChart } from "./ProgressChart";
 
@@ -17,20 +16,21 @@ function Card({ title, children, className = "" }: { title: string; children: Re
 
 export function StudentOverview({ student }: { student: Student }) {
   const [dayIndex, setDayIndex] = useState(0);
-  const plan = repository.getPlan(student.planId);
   const first = student.progress[0];
   const last = student.progress[student.progress.length - 1];
   const delta = first && last ? Math.round((last.weightKg - first.weightKg) * 10) / 10 : 0;
-  const day = student.routine.days[dayIndex];
+  const day = student.routine.days[dayIndex] ?? { label: "", focus: "", exercises: [] };
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card title="Mi plan">
-        <p className="text-lg font-semibold">{plan?.name ?? "Sin plan"}</p>
+        <p className="text-lg font-semibold">{student.planName ?? "Sin plan"}</p>
         <p className="mt-1 text-sm text-muted">Objetivo: {student.goal}</p>
-        <div className="mt-4">
-          <MembershipBadge dueDate={student.membershipDueDate} />
-        </div>
+        {student.membershipDueDate && (
+          <div className="mt-4">
+            <MembershipBadge dueDate={student.membershipDueDate} />
+          </div>
+        )}
       </Card>
 
       <Card title="Progreso" className="lg:col-span-2">

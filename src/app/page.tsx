@@ -4,8 +4,11 @@ import { PlanCard } from "@/components/PlanCard";
 import { brand, whatsappLink } from "@/config/brand";
 import { repository } from "@/lib/repository";
 
-export default function HomePage() {
-  const plans = repository.listPlans();
+/** Re-read plans at most once a minute so price changes show up without a redeploy. */
+export const revalidate = 60;
+
+export default async function HomePage() {
+  const plans = await repository.listPlans().catch(() => []);
   return (
     <>
       <Header />
