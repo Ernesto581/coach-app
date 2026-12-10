@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coach app
 
-## Getting Started
+Clickable prototype of a web app (installable on phones, no app store) for a personal trainer and their students.
 
-First, run the development server:
+## What it shows
+
+- **Public page** (`/`): trainer branding plus plans and prices, each with a WhatsApp contact button.
+- **Login** (`/login`): one account per student and one for the coach.
+- **Student view** (`/student`): plan, membership due date, weight progress chart and routine by day.
+- **Coach view** (`/coach`): students list with membership status, and each student's detail.
+
+Demo accounts (password `demo123`): `santiago` (coach), `lucia`, `martina`, `camila` (students).
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Architecture
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  domain/          Entities and pure rules (membership status)
+  application/     CoachRepository port
+  infrastructure/  Mock in-memory adapter (demo data)
+  lib/             Repository wiring and demo session
+  config/brand.ts  Trainer name, logo initials, WhatsApp number
+  components/      UI pieces
+  app/             Routes (Next.js App Router)
+```
 
-## Learn More
+The UI only talks to `CoachRepository`. Replacing the mock with a real backend (e.g. Supabase) means writing a new adapter and changing `src/lib/repository.ts`.
 
-To learn more about Next.js, take a look at the following resources:
+## Prototype limits
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Data is hard-coded and resets on reload; nothing is persisted.
+- The session lives in `localStorage` and passwords are plain demo values. This is **not** real authentication; a real backend must replace it before storing real student data.
+- The WhatsApp number in `src/config/brand.ts` is a placeholder.
