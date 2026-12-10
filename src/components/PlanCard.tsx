@@ -15,13 +15,11 @@ export function PlanCard({ plan }: { plan: Plan }) {
           Más elegido
         </span>
       )}
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-display text-2xl font-bold italic">{plan.name}</h3>
-        <p className="whitespace-nowrap font-semibold">
-          {price}
-          {plan.monthlyPrice ? <span className="text-sm font-normal text-muted"> / mes</span> : null}
-        </p>
-      </div>
+      <h3 className="font-display text-2xl font-bold italic leading-tight">{plan.name}</h3>
+      <p className="mt-2 text-2xl font-semibold">
+        {price}
+        {plan.monthlyPrice ? <span className="text-sm font-normal text-muted"> / mes</span> : null}
+      </p>
       <ul className="mt-4 flex-1 space-y-2 text-sm text-muted">
         {plan.features.map((f) => (
           <li key={f} className="flex gap-2">
