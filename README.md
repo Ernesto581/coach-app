@@ -7,7 +7,8 @@ Clickable prototype of a web app (installable on phones, no app store) for a per
 - **Public page** (`/`): trainer branding plus plans and prices, each with a WhatsApp contact button.
 - **Login** (`/login`): one account per student and one for the coach.
 - **Student view** (`/student`): plan, membership due date, weight progress chart and routine by day.
-- **Coach view** (`/coach`): students list with membership status, and each student's detail.
+- **Coach view** (`/coach`): students list with membership status; create students, edit plan/goal/due date (with a "+1 mes" renewal button), edit routines (`/coach/students/[id]/routine`) and the public plans and prices (`/coach/plans`).
+- Students log their weight and waist from their view.
 
 ## Run it
 
@@ -22,6 +23,8 @@ Open http://localhost:3000. Without `.env.local` the app runs in offline demo mo
 ## Backend (Supabase)
 
 - `supabase/migrations/` holds the schema. Every table has Row Level Security: students only read their own data, the coach manages only their own students and plans, and the plans table is publicly readable for the landing page.
+- `supabase/functions/create-student` is an Edge Function that creates student accounts; it checks the caller is a coach and uses the service role only inside Supabase.
+- `save_routine` (SQL function) saves a whole routine atomically and runs with the caller's permissions.
 - `supabase/seed.sql` creates the demo accounts and data. Set the password first with `select set_config('app.demo_password', '<password>', false);`.
 - Roles live in `public.profiles` and are assigned by an admin (SQL), never by the client.
 
@@ -40,9 +43,11 @@ src/
 
 The UI only talks to `CoachRepository`; `src/lib/repository.ts` picks the Supabase adapter when the env vars are set.
 
+## Deploy (Vercel)
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the Vercel project's environment variables; without them the deployed app runs in offline demo mode.
+
 ## Not done yet
 
-- The coach cannot yet create students, routines or plans from the app (data is loaded with SQL).
-- Students cannot yet log their weight from the app (the database already allows it).
 - Public sign-ups should be disabled in the Supabase dashboard (Authentication > Sign In / Providers) so only the coach adds accounts.
 - The WhatsApp number in `src/config/brand.ts` is a placeholder.

@@ -15,6 +15,9 @@ export interface Plan {
   priceLabel?: string;
   features: string[];
   highlighted?: boolean;
+  /** Hidden from the public page when false. */
+  active?: boolean;
+  sortOrder?: number;
 }
 
 export interface Exercise {

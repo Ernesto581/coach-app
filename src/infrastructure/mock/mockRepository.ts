@@ -1,4 +1,4 @@
-import type { CoachRepository } from "@/application/ports";
+import { RepositoryError, type CoachRepository } from "@/application/ports";
 import type { Student } from "@/domain/types";
 import { DEMO_PASSWORD, plans, students, users } from "./data";
 
@@ -52,5 +52,46 @@ export const mockRepository: CoachRepository = {
     const id = readSession();
     const s = students.find((x) => x.userId === id);
     return s ? withPlan(s) : null;
+  },
+  // Mutations only live in memory until the page reloads.
+  async savePlan(plan) {
+    if (plan.id) {
+      const i = plans.findIndex((p) => p.id === plan.id);
+      if (i >= 0) plans[i] = { ...plan, id: plan.id };
+    } else {
+      plans.push({ ...plan, id: `plan-${Date.now()}` });
+    }
+  },
+  async createStudent(input) {
+    if (users.some((u) => u.email === input.email.trim().toLowerCase())) throw new RepositoryError("email_taken");
+    const userId = `u-${Date.now()}`;
+    users.push({ id: userId, email: input.email.trim().toLowerCase(), role: "student", name: input.fullName });
+    const id = `s-${Date.now()}`;
+    students.push({
+      id,
+      userId,
+      name: input.fullName,
+      goal: input.goal,
+      planId: input.planId ?? "",
+      membershipDueDate: input.membershipDueDate ?? "",
+      routine: { title: "Sin rutina asignada", days: [] },
+      progress: [],
+    });
+    return id;
+  },
+  async updateStudent(studentId, update) {
+    const s = students.find((x) => x.id === studentId);
+    if (!s) throw new RepositoryError("not_found");
+    Object.assign(s, { goal: update.goal, planId: update.planId ?? "", membershipDueDate: update.membershipDueDate ?? "" });
+  },
+  async saveRoutine(studentId, routine) {
+    const s = students.find((x) => x.id === studentId);
+    if (!s) throw new RepositoryError("not_found");
+    s.routine = routine;
+  },
+  async logProgress(entry) {
+    const s = students.find((x) => x.userId === readSession());
+    if (!s) throw new RepositoryError("unauthorized");
+    s.progress = [...s.progress.filter((p) => p.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date));
   },
 };
