@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { Header } from "@/components/Header";
+import { LogProgressForm } from "@/components/LogProgressForm";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
 import { StudentOverview } from "@/components/StudentOverview";
@@ -9,7 +11,8 @@ import { repository } from "@/lib/repository";
 import { useQuery } from "@/lib/session";
 
 function StudentHome({ user }: { user: User }) {
-  const state = useQuery(() => repository.getMyStudent(), user.id);
+  const [version, setVersion] = useState(0);
+  const state = useQuery(() => repository.getMyStudent(), `${user.id}:${version}`);
   return (
     <>
       <Header userName={user.name} />
@@ -17,7 +20,14 @@ function StudentHome({ user }: { user: User }) {
         <h1 className="mb-6 font-display text-4xl font-bold italic">Hola, {user.name.split(" ")[0]}</h1>
         <QueryView state={state}>
           {(student) =>
-            student ? <StudentOverview student={student} /> : <p className="text-muted">Tu entrenador todavía no cargó tu plan.</p>
+            student ? (
+              <>
+                <LogProgressForm onSaved={() => setVersion((v) => v + 1)} />
+                <StudentOverview student={student} />
+              </>
+            ) : (
+              <p className="text-muted">Tu entrenador todavía no cargó tu plan.</p>
+            )
           }
         </QueryView>
       </main>

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CoachRepository } from "@/application/ports";
+import { RepositoryError, type CoachRepository } from "@/application/ports";
 import type { Plan, Role, Student, User } from "@/domain/types";
 
 const STUDENT_SELECT = `
@@ -37,6 +37,8 @@ interface PlanRow {
   price_label: string | null;
   features: string[];
   highlighted: boolean;
+  active: boolean;
+  sort_order: number;
 }
 
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
@@ -49,6 +51,8 @@ function toPlan(row: PlanRow): Plan {
     priceLabel: row.price_label ?? undefined,
     features: row.features,
     highlighted: row.highlighted,
+    active: row.active,
+    sortOrder: row.sort_order,
   };
 }
 
@@ -91,6 +95,11 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
     auth: { persistSession: typeof window !== "undefined" },
   });
 
+  async function sessionUserId(): Promise<string | null> {
+    const { data } = await client.auth.getSession();
+    return data.session?.user.id ?? null;
+  }
+
   async function profileFor(userId: string, email: string): Promise<User | null> {
     const { data, error } = await client.from("profiles").select("id, role, full_name").eq("id", userId).maybeSingle();
     if (error || !data) return null;
@@ -116,10 +125,67 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
     async listPlans() {
       const { data, error } = await client
         .from("plans")
-        .select("id, name, monthly_price, price_label, features, highlighted")
+        .select("id, name, monthly_price, price_label, features, highlighted, active, sort_order")
         .order("sort_order");
       if (error) throw error;
       return (data as PlanRow[]).map(toPlan);
+    },
+    async savePlan(plan) {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const row = {
+        coach_id: userId,
+        name: plan.name.trim(),
+        monthly_price: plan.monthlyPrice,
+        price_label: plan.priceLabel?.trim() || null,
+        features: plan.features.map((f) => f.trim()).filter(Boolean),
+        highlighted: plan.highlighted ?? false,
+        active: plan.active ?? true,
+        sort_order: plan.sortOrder ?? 0,
+      };
+      const { error } = plan.id
+        ? await client.from("plans").update(row).eq("id", plan.id)
+        : await client.from("plans").insert(row);
+      if (error) throw new RepositoryError("save_failed");
+    },
+    async createStudent(input) {
+      const { data, error } = await client.functions.invoke<{ studentId: string }>("create-student", { body: input });
+      if (error) {
+        let code = "create_failed";
+        try {
+          const body = await (error as { context?: Response }).context?.json();
+          if (body?.error) code = body.error;
+        } catch {
+          /* keep generic code */
+        }
+        throw new RepositoryError(code);
+      }
+      if (!data?.studentId) throw new RepositoryError("create_failed");
+      return data.studentId;
+    },
+    async updateStudent(studentId, update) {
+      const { error } = await client
+        .from("students")
+        .update({ goal: update.goal.trim(), plan_id: update.planId, membership_due_date: update.membershipDueDate })
+        .eq("id", studentId);
+      if (error) throw new RepositoryError("save_failed");
+    },
+    async saveRoutine(studentId, routine) {
+      const { error } = await client.rpc("save_routine", {
+        p_student_id: studentId,
+        p_title: routine.title,
+        p_days: routine.days,
+      });
+      if (error) throw new RepositoryError("save_failed");
+    },
+    async logProgress(entry) {
+      const student = await this.getMyStudent();
+      if (!student) throw new RepositoryError("unauthorized");
+      const { error } = await client.from("progress_entries").upsert(
+        { student_id: student.id, recorded_on: entry.date, weight_kg: entry.weightKg, waist_cm: entry.waistCm ?? null },
+        { onConflict: "student_id,recorded_on" },
+      );
+      if (error) throw new RepositoryError("save_failed");
     },
     async listStudents() {
       const { data: session } = await client.auth.getSession();

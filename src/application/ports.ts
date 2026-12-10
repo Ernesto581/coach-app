@@ -1,4 +1,30 @@
-import type { Plan, Student, User } from "@/domain/types";
+import type { Plan, ProgressEntry, Routine, Student, User } from "@/domain/types";
+
+export interface NewStudentInput {
+  email: string;
+  /** Initial password the coach hands to the student. */
+  password: string;
+  fullName: string;
+  goal: string;
+  planId: string | null;
+  membershipDueDate: string | null;
+}
+
+export interface StudentUpdate {
+  goal: string;
+  planId: string | null;
+  membershipDueDate: string | null;
+}
+
+/** Plan fields the coach edits. `id` absent means "create". */
+export type PlanInput = Omit<Plan, "id"> & { id?: string };
+
+/** Error with a stable code the UI maps to a message. */
+export class RepositoryError extends Error {
+  constructor(public readonly code: string) {
+    super(code);
+  }
+}
 
 /**
  * Data access port. The UI depends only on this interface.
@@ -8,10 +34,20 @@ export interface CoachRepository {
   signIn(email: string, password: string): Promise<User | null>;
   signOut(): Promise<void>;
   currentUser(): Promise<User | null>;
+
+  /** Public active plans, or every plan of the signed-in coach. */
   listPlans(): Promise<Plan[]>;
+  savePlan(plan: PlanInput): Promise<void>;
+
   /** Students of the signed-in coach. */
   listStudents(): Promise<Student[]>;
   getStudent(studentId: string): Promise<Student | null>;
+  createStudent(input: NewStudentInput): Promise<string>;
+  updateStudent(studentId: string, update: StudentUpdate): Promise<void>;
+  saveRoutine(studentId: string, routine: Routine): Promise<void>;
+
   /** Student record of the signed-in student. */
   getMyStudent(): Promise<Student | null>;
+  /** Signed-in student logs (or corrects) the entry for a date. */
+  logProgress(entry: ProgressEntry): Promise<void>;
 }
