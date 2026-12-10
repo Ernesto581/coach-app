@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coach app
 
-## Getting Started
+Clickable prototype of a web app (installable on phones, no app store) for a personal trainer and their students.
 
-First, run the development server:
+## What it shows
+
+- **Public page** (`/`): trainer branding plus plans and prices, each with a WhatsApp contact button.
+- **Login** (`/login`): one account per student and one for the coach.
+- **Student view** (`/student`): plan, membership due date, weight progress chart and routine by day.
+- **Coach view** (`/coach`): students list with membership status, and each student's detail.
+
+## Run it
 
 ```bash
+cp .env.example .env.local   # fill in the Supabase URL and publishable key
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Without `.env.local` the app runs in offline demo mode with mock data (accounts `santiago@demo.test`, `lucia@demo.test`, `martina@demo.test`, `camila@demo.test`, password `demo123`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Backend (Supabase)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `supabase/migrations/` holds the schema. Every table has Row Level Security: students only read their own data, the coach manages only their own students and plans, and the plans table is publicly readable for the landing page.
+- `supabase/seed.sql` creates the demo accounts and data. Set the password first with `select set_config('app.demo_password', '<password>', false);`.
+- Roles live in `public.profiles` and are assigned by an admin (SQL), never by the client.
 
-## Learn More
+## Architecture
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  domain/          Entities and pure rules (membership status)
+  application/     CoachRepository port
+  infrastructure/  Supabase adapter and offline mock adapter
+  lib/             Repository wiring, session and query hooks
+  config/brand.ts  Trainer name, logo initials, WhatsApp number
+  components/      UI pieces
+  app/             Routes (Next.js App Router)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The UI only talks to `CoachRepository`; `src/lib/repository.ts` picks the Supabase adapter when the env vars are set.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Not done yet
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- The coach cannot yet create students, routines or plans from the app (data is loaded with SQL).
+- Students cannot yet log their weight from the app (the database already allows it).
+- Public sign-ups should be disabled in the Supabase dashboard (Authentication > Sign In / Providers) so only the coach adds accounts.
+- The WhatsApp number in `src/config/brand.ts` is a placeholder.

@@ -1,0 +1,146 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { CoachRepository } from "@/application/ports";
+import type { Plan, Role, Student, User } from "@/domain/types";
+
+const STUDENT_SELECT = `
+  id, profile_id, plan_id, goal, membership_due_date,
+  plans ( name ),
+  profiles!students_profile_id_fkey ( full_name ),
+  routines ( title, routine_days ( position, label, focus, exercises ( position, name, sets, reps, weight_kg, notes ) ) ),
+  progress_entries ( recorded_on, weight_kg, waist_cm )
+`;
+
+interface StudentRow {
+  id: string;
+  profile_id: string;
+  plan_id: string | null;
+  goal: string;
+  membership_due_date: string | null;
+  profiles: { full_name: string } | null;
+  plans: { name: string } | null;
+  routines: {
+    title: string;
+    routine_days: {
+      position: number;
+      label: string;
+      focus: string;
+      exercises: { position: number; name: string; sets: number; reps: string; weight_kg: number | null; notes: string | null }[];
+    }[];
+  } | null;
+  progress_entries: { recorded_on: string; weight_kg: number; waist_cm: number | null }[];
+}
+
+interface PlanRow {
+  id: string;
+  name: string;
+  monthly_price: number | null;
+  price_label: string | null;
+  features: string[];
+  highlighted: boolean;
+}
+
+const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
+
+function toPlan(row: PlanRow): Plan {
+  return {
+    id: row.id,
+    name: row.name,
+    monthlyPrice: row.monthly_price === null ? null : Number(row.monthly_price),
+    priceLabel: row.price_label ?? undefined,
+    features: row.features,
+    highlighted: row.highlighted,
+  };
+}
+
+function toStudent(row: StudentRow): Student {
+  const routine = row.routines;
+  return {
+    id: row.id,
+    userId: row.profile_id,
+    name: row.profiles?.full_name ?? "",
+    goal: row.goal,
+    planId: row.plan_id ?? "",
+    planName: row.plans?.name,
+    membershipDueDate: row.membership_due_date ?? "",
+    routine: {
+      title: routine?.title ?? "Sin rutina asignada",
+      days: [...(routine?.routine_days ?? [])].sort(byPosition).map((d) => ({
+        label: d.label,
+        focus: d.focus,
+        exercises: [...d.exercises].sort(byPosition).map((e) => ({
+          name: e.name,
+          sets: e.sets,
+          reps: e.reps,
+          weightKg: e.weight_kg === null ? undefined : Number(e.weight_kg),
+          notes: e.notes ?? undefined,
+        })),
+      })),
+    },
+    progress: [...row.progress_entries]
+      .sort((a, b) => a.recorded_on.localeCompare(b.recorded_on))
+      .map((p) => ({
+        date: p.recorded_on,
+        weightKg: Number(p.weight_kg),
+        waistCm: p.waist_cm === null ? undefined : Number(p.waist_cm),
+      })),
+  };
+}
+
+export function createSupabaseRepository(url: string, key: string): CoachRepository {
+  const client: SupabaseClient = createClient(url, key, {
+    auth: { persistSession: typeof window !== "undefined" },
+  });
+
+  async function profileFor(userId: string, email: string): Promise<User | null> {
+    const { data, error } = await client.from("profiles").select("id, role, full_name").eq("id", userId).maybeSingle();
+    if (error || !data) return null;
+    return { id: data.id, email, role: data.role as Role, name: data.full_name };
+  }
+
+  return {
+    async signIn(email, password) {
+      const { data, error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+      if (error || !data.user) return null;
+      const user = await profileFor(data.user.id, data.user.email ?? email);
+      if (!user) await client.auth.signOut();
+      return user;
+    },
+    async signOut() {
+      await client.auth.signOut();
+    },
+    async currentUser() {
+      const { data } = await client.auth.getSession();
+      const authUser = data.session?.user;
+      return authUser ? profileFor(authUser.id, authUser.email ?? "") : null;
+    },
+    async listPlans() {
+      const { data, error } = await client
+        .from("plans")
+        .select("id, name, monthly_price, price_label, features, highlighted")
+        .order("sort_order");
+      if (error) throw error;
+      return (data as PlanRow[]).map(toPlan);
+    },
+    async listStudents() {
+      const { data: session } = await client.auth.getSession();
+      const coachId = session.session?.user.id;
+      if (!coachId) return [];
+      const { data, error } = await client.from("students").select(STUDENT_SELECT).eq("coach_id", coachId).order("created_at");
+      if (error) throw error;
+      return (data as unknown as StudentRow[]).map(toStudent);
+    },
+    async getStudent(studentId) {
+      const { data, error } = await client.from("students").select(STUDENT_SELECT).eq("id", studentId).maybeSingle();
+      if (error) throw error;
+      return data ? toStudent(data as unknown as StudentRow) : null;
+    },
+    async getMyStudent() {
+      const { data: session } = await client.auth.getSession();
+      const userId = session.session?.user.id;
+      if (!userId) return null;
+      const { data, error } = await client.from("students").select(STUDENT_SELECT).eq("profile_id", userId).maybeSingle();
+      if (error) throw error;
+      return data ? toStudent(data as unknown as StudentRow) : null;
+    },
+  };
+}
