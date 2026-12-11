@@ -57,4 +57,26 @@ export interface Student {
   membershipDueDate: string;
   routine: Routine;
   progress: ProgressEntry[];
+  /** Logged sessions, newest first. */
+  workouts: WorkoutLog[];
+  /** True when the coach blocks routines for overdue members and this one is overdue. */
+  routineLocked?: boolean;
+}
+
+export interface LoggedExercise {
+  name: string;
+  weightKg?: number;
+  done: boolean;
+}
+
+export interface WorkoutLog {
+  /** ISO date (YYYY-MM-DD). */
+  date: string;
+  dayLabel: string;
+  exercises: LoggedExercise[];
+  notes?: string;
+}
+
+export interface CoachSettings {
+  blockRoutineWhenOverdue: boolean;
 }

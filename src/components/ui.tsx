@@ -49,6 +49,7 @@ const MESSAGES: Record<string, string> = {
   invalid_date: "La fecha no es válida.",
   unauthorized: "Tu sesión expiró. Volvé a ingresar.",
   forbidden: "No tenés permiso para hacer esto.",
+  routine_locked: "Tu rutina está pausada porque la cuota venció.",
 };
 
 export function errorMessage(error: unknown): string {

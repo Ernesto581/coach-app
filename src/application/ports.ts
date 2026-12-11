@@ -1,4 +1,4 @@
-import type { Plan, ProgressEntry, Routine, Student, User } from "@/domain/types";
+import type { CoachSettings, Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 export interface NewStudentInput {
   email: string;
@@ -50,4 +50,9 @@ export interface CoachRepository {
   getMyStudent(): Promise<Student | null>;
   /** Signed-in student logs (or corrects) the entry for a date. */
   logProgress(entry: ProgressEntry): Promise<void>;
+  /** Signed-in student logs (or corrects) a completed session. */
+  logWorkout(log: WorkoutLog): Promise<void>;
+
+  getCoachSettings(): Promise<CoachSettings>;
+  saveCoachSettings(settings: CoachSettings): Promise<void>;
 }
