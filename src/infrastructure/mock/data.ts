@@ -1,4 +1,4 @@
-import type { Plan, ProgressEntry, Routine, Student, User } from "@/domain/types";
+import type { Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 /** ISO date `offsetDays` from today, so demo statuses stay meaningful. */
 function relativeDate(offsetDays: number): string {
@@ -18,6 +18,11 @@ function series(start: number, weeklyDelta: number, weeks: number, waistStart?: 
 }
 
 export const DEMO_PASSWORD = "demo123";
+
+/** Demo sessions logged `daysAgo` days back, newest first. */
+function workouts(daysAgo: number[], dayLabel: string): WorkoutLog[] {
+  return daysAgo.map((d) => ({ date: relativeDate(-d), dayLabel, exercises: [] }));
+}
 
 export const users: User[] = [
   { id: "u-coach", email: "santiago@demo.test", role: "coach", name: "Santiago" },
@@ -117,6 +122,7 @@ export const students: Student[] = [
     membershipDueDate: relativeDate(18),
     routine: strengthRoutine,
     progress: series(68, -0.4, 10, 82),
+    workouts: workouts([1, 3, 5, 8, 10], "Día 1"),
   },
   {
     id: "s-martina",
@@ -127,6 +133,7 @@ export const students: Student[] = [
     membershipDueDate: relativeDate(3),
     routine: runningRoutine,
     progress: series(61, -0.15, 8),
+    workouts: workouts([6, 9, 13], "Día 1"),
   },
   {
     id: "s-camila",
@@ -137,5 +144,6 @@ export const students: Student[] = [
     membershipDueDate: relativeDate(-4),
     routine: strengthRoutine,
     progress: series(54, 0.25, 9),
+    workouts: workouts([15, 20], "Día 1"),
   },
 ];

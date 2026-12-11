@@ -1,5 +1,6 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
-import type { Student } from "@/domain/types";
+import { membershipStatus } from "@/domain/membership";
+import type { CoachSettings, Student } from "@/domain/types";
 import { DEMO_PASSWORD, plans, students, users } from "./data";
 
 /** Offline demo adapter. Session kept in localStorage; NOT secure. */
@@ -51,7 +52,10 @@ export const mockRepository: CoachRepository = {
   async getMyStudent() {
     const id = readSession();
     const s = students.find((x) => x.userId === id);
-    return s ? withPlan(s) : null;
+    if (!s) return null;
+    const locked =
+      settings.blockRoutineWhenOverdue && !!s.membershipDueDate && membershipStatus(s.membershipDueDate) === "overdue";
+    return { ...withPlan(s), routineLocked: locked, routine: locked ? { title: s.routine.title, days: [] } : s.routine };
   },
   // Mutations only live in memory until the page reloads.
   async savePlan(plan) {
@@ -76,6 +80,7 @@ export const mockRepository: CoachRepository = {
       membershipDueDate: input.membershipDueDate ?? "",
       routine: { title: "Sin rutina asignada", days: [] },
       progress: [],
+      workouts: [],
     });
     return id;
   },
@@ -94,4 +99,19 @@ export const mockRepository: CoachRepository = {
     if (!s) throw new RepositoryError("unauthorized");
     s.progress = [...s.progress.filter((p) => p.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date));
   },
+  async logWorkout(log) {
+    const s = students.find((x) => x.userId === readSession());
+    if (!s) throw new RepositoryError("unauthorized");
+    s.workouts = [log, ...s.workouts.filter((w) => !(w.date === log.date && w.dayLabel === log.dayLabel))].sort((a, b) =>
+      b.date.localeCompare(a.date),
+    );
+  },
+  async getCoachSettings() {
+    return { ...settings };
+  },
+  async saveCoachSettings(next) {
+    settings = { ...next };
+  },
 };
+
+let settings: CoachSettings = { blockRoutineWhenOverdue: false };

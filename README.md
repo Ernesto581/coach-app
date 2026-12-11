@@ -8,7 +8,9 @@ Clickable prototype of a web app (installable on phones, no app store) for a per
 - **Login** (`/login`): one account per student and one for the coach.
 - **Student view** (`/student`): plan, membership due date, weight progress chart and routine by day.
 - **Coach view** (`/coach`): students list with membership status; create students, edit plan/goal/due date (with a "+1 mes" renewal button), edit routines (`/coach/students/[id]/routine`) and the public plans and prices (`/coach/plans`).
-- Students log their weight and waist from their view.
+- Students log their weight and waist, and mark each routine session as done with the weights they used.
+- Adherence: the coach panel shows who is on track, needs attention (5+ days without training) or is at risk (10+ days), sorted by who needs a message first.
+- Optional setting: pause a student's routine while her membership is overdue (enforced in the database).
 
 ## Run it
 
@@ -16,6 +18,7 @@ Clickable prototype of a web app (installable on phones, no app store) for a per
 cp .env.example .env.local   # fill in the Supabase URL and publishable key
 npm install
 npm run dev
+npm test        # unit tests (Vitest)
 ```
 
 Open http://localhost:3000. Without `.env.local` the app runs in offline demo mode with mock data (accounts `santiago@demo.test`, `lucia@demo.test`, `martina@demo.test`, `camila@demo.test`, password `demo123`).

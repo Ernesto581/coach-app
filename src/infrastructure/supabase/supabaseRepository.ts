@@ -1,14 +1,22 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RepositoryError, type CoachRepository } from "@/application/ports";
-import type { Plan, Role, Student, User } from "@/domain/types";
+import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
 
 const STUDENT_SELECT = `
   id, profile_id, plan_id, goal, membership_due_date,
   plans ( name ),
   profiles!students_profile_id_fkey ( full_name ),
   routines ( title, routine_days ( position, label, focus, exercises ( position, name, sets, reps, weight_kg, notes ) ) ),
-  progress_entries ( recorded_on, weight_kg, waist_cm )
+  progress_entries ( recorded_on, weight_kg, waist_cm ),
+  workout_logs ( performed_on, day_label, exercises, notes )
 `;
+
+interface WorkoutRow {
+  performed_on: string;
+  day_label: string;
+  exercises: { name: string; weightKg?: number; done: boolean }[];
+  notes: string | null;
+}
 
 interface StudentRow {
   id: string;
@@ -28,6 +36,7 @@ interface StudentRow {
     }[];
   } | null;
   progress_entries: { recorded_on: string; weight_kg: number; waist_cm: number | null }[];
+  workout_logs: WorkoutRow[];
 }
 
 interface PlanRow {
@@ -87,6 +96,16 @@ function toStudent(row: StudentRow): Student {
         weightKg: Number(p.weight_kg),
         waistCm: p.waist_cm === null ? undefined : Number(p.waist_cm),
       })),
+    workouts: [...(row.workout_logs ?? [])]
+      .sort((a, b) => b.performed_on.localeCompare(a.performed_on))
+      .map(
+        (w): WorkoutLog => ({
+          date: w.performed_on,
+          dayLabel: w.day_label,
+          exercises: Array.isArray(w.exercises) ? w.exercises : [],
+          notes: w.notes ?? undefined,
+        }),
+      ),
   };
 }
 
@@ -204,9 +223,50 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       const { data: session } = await client.auth.getSession();
       const userId = session.session?.user.id;
       if (!userId) return null;
-      const { data, error } = await client.from("students").select(STUDENT_SELECT).eq("profile_id", userId).maybeSingle();
+      const [{ data, error }, locked] = await Promise.all([
+        client.from("students").select(STUDENT_SELECT).eq("profile_id", userId).maybeSingle(),
+        client.rpc("my_routine_locked"),
+      ]);
       if (error) throw error;
-      return data ? toStudent(data as unknown as StudentRow) : null;
+      if (!data) return null;
+      return { ...toStudent(data as unknown as StudentRow), routineLocked: locked.data === true };
+    },
+    async logWorkout(log) {
+      const student = await this.getMyStudent();
+      if (!student) throw new RepositoryError("unauthorized");
+      if (student.routineLocked) throw new RepositoryError("routine_locked");
+      const { error } = await client.from("workout_logs").upsert(
+        {
+          student_id: student.id,
+          performed_on: log.date,
+          day_label: log.dayLabel,
+          exercises: log.exercises,
+          notes: log.notes?.trim() || null,
+        },
+        { onConflict: "student_id,performed_on,day_label" },
+      );
+      if (error) throw new RepositoryError("save_failed");
+    },
+    async getCoachSettings() {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const { data, error } = await client
+        .from("coach_settings")
+        .select("block_routine_when_overdue")
+        .eq("coach_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      return { blockRoutineWhenOverdue: data?.block_routine_when_overdue ?? false };
+    },
+    async saveCoachSettings(settings) {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const { error } = await client.from("coach_settings").upsert({
+        coach_id: userId,
+        block_routine_when_overdue: settings.blockRoutineWhenOverdue,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw new RepositoryError("save_failed");
     },
   };
 }
