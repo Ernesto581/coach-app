@@ -34,7 +34,7 @@ export default function LoginPage() {
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex justify-center">
-          <Logo />
+          <Logo size="lg" />
         </div>
         <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-border bg-surface p-6">
           <h1 className="font-display text-3xl font-bold italic">Ingresar</h1>

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { PlanCard } from "@/components/PlanCard";
@@ -13,8 +14,18 @@ export default async function HomePage() {
     <>
       <Header />
       <main className="mx-auto max-w-5xl px-4">
-        <section className="py-16 sm:py-24">
-          <p className="text-sm font-semibold uppercase tracking-widest text-accent">Entrenador personal</p>
+        <section className="relative py-16 sm:py-24">
+          <Image
+            src={brand.mark.src}
+            width={brand.mark.width}
+            height={brand.mark.height}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute right-0 top-1/2 hidden w-80 -translate-y-1/2 opacity-15 md:block"
+          />
+          <p className="text-sm font-semibold uppercase tracking-widest text-accent">
+            Entrenador personal · {brand.trainerName}
+          </p>
           <h1 className="mt-3 max-w-2xl font-display text-5xl font-bold italic leading-none sm:text-7xl">
             Entrená con un plan hecho para vos
           </h1>
