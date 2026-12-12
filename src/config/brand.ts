@@ -1,8 +1,10 @@
-/** Trainer branding. Replace with the client's real name, logo and WhatsApp number. */
+/** Trainer branding. Logo files live in public/brand; app icons in src/app. */
 export const brand = {
-  name: "Santiago Coach",
+  name: "Santix",
+  trainerName: "Lawrie Santiago",
   tagline: "Entrenamiento personalizado, presencial y online",
-  logoInitials: "SC",
+  logo: { src: "/brand/santix-logo.png", width: 1200, height: 427 },
+  mark: { src: "/brand/santix-mark.png", width: 512, height: 508 },
   /** International format without "+" or spaces. Placeholder until the client provides it. */
   whatsappNumber: "5490000000000",
 };

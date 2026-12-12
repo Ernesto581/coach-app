@@ -1,17 +1,22 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { brand } from "@/config/brand";
 import { repository } from "@/lib/repository";
 
-export function Logo() {
+export function Logo({ size = "sm" }: { size?: "sm" | "lg" }) {
   return (
-    <Link href="/" className="flex items-center gap-2">
-      <span className="grid size-9 place-items-center rounded-lg bg-accent font-display text-lg font-bold italic text-accent-ink">
-        {brand.logoInitials}
-      </span>
-      <span className="font-display text-xl font-bold italic tracking-wide">{brand.name}</span>
+    <Link href="/" aria-label={`${brand.name} — inicio`} className="inline-flex items-center">
+      <Image
+        src={brand.logo.src}
+        width={brand.logo.width}
+        height={brand.logo.height}
+        alt={`${brand.name} · ${brand.trainerName}`}
+        priority
+        className={size === "lg" ? "h-auto w-64" : "h-10 w-auto"}
+      />
     </Link>
   );
 }
