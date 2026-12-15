@@ -42,6 +42,7 @@ export function Notice({ kind, children }: { kind: "error" | "success"; children
 
 const MESSAGES: Record<string, string> = {
   email_taken: "Ya existe una cuenta con ese email.",
+  signup_failed: "No pudimos crear tu cuenta. Probá con otra dirección para tu página.",
   invalid_email: "El email no es válido.",
   weak_password: "La contraseña debe tener al menos 8 caracteres.",
   missing_name: "Falta el nombre.",

@@ -39,6 +39,26 @@ export const mockRepository: CoachRepository = {
     const id = readSession();
     return users.find((u) => u.id === id) ?? null;
   },
+  async signUpCoach(input) {
+    if (users.some((u) => u.email === input.email.trim())) throw new RepositoryError("email_taken");
+    if (spaces.some((s) => s.slug === input.slug)) throw new RepositoryError("signup_failed");
+    const id = `u-coach-${users.length + 1}`;
+    users.push({ id, email: input.email.trim(), role: "coach", name: input.fullName.trim() });
+    spaces.push({
+      coachId: id,
+      slug: input.slug,
+      displayName: input.displayName.trim(),
+      trainerName: input.fullName.trim(),
+      tagline: "",
+      whatsapp: "",
+      accentColor: "#f8dd1b",
+    });
+    writeSession(id);
+    return { needsEmailConfirmation: false };
+  },
+  async isSlugAvailable(slug) {
+    return !spaces.some((s) => s.slug === slug);
+  },
   async getSpace(slug) {
     return spaces.find((s) => s.slug === slug) ?? null;
   },
