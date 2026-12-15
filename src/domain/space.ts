@@ -62,3 +62,26 @@ export function accentInk(accent: string): string {
 export function whatsappLink(number: string, message: string): string | null {
   return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }
+
+/** Fields a coach can edit on their space. Limits match the database checks. */
+export type SpaceUpdate = Pick<Space, "displayName" | "trainerName" | "tagline" | "whatsapp" | "accentColor">;
+
+export type SpaceUpdateErrors = Partial<Record<keyof SpaceUpdate, "length" | "format">>;
+
+export function spaceUpdateErrors(u: SpaceUpdate): SpaceUpdateErrors {
+  const errors: SpaceUpdateErrors = {};
+  const name = u.displayName.trim();
+  if (name.length < 2 || name.length > 60) errors.displayName = "length";
+  if (u.trainerName.trim().length > 80) errors.trainerName = "length";
+  if (u.tagline.trim().length > 160) errors.tagline = "length";
+  if (!/^[0-9]{0,15}$/.test(u.whatsapp)) errors.whatsapp = "format";
+  if (!/^#[0-9a-f]{6}$/.test(u.accentColor)) errors.accentColor = "format";
+  return errors;
+}
+
+export function normalizeWhatsapp(input: string): string {
+  return input.replace(/\D/g, "");
+}
+
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+export const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };

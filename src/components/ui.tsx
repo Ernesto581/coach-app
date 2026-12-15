@@ -42,6 +42,8 @@ export function Notice({ kind, children }: { kind: "error" | "success"; children
 
 const MESSAGES: Record<string, string> = {
   email_taken: "Ya existe una cuenta con ese email.",
+  invalid_brand: "Revisá los datos de tu marca.",
+  invalid_logo: "El logo tiene que ser PNG, JPG o WebP y pesar menos de 2 MB.",
   signup_failed: "No pudimos crear tu cuenta. Probá con otra dirección para tu página.",
   invalid_email: "El email no es válido.",
   weak_password: "La contraseña debe tener al menos 8 caracteres.",

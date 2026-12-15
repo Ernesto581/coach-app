@@ -60,11 +60,30 @@ export const mockRepository: CoachRepository = {
     return !spaces.some((s) => s.slug === slug);
   },
   async getSpace(slug) {
-    return spaces.find((s) => s.slug === slug) ?? null;
+    const space = spaces.find((s) => s.slug === slug);
+    return space ? { ...space } : null;
   },
   async getMySpace() {
     // The demo has a single coach: every signed-in user belongs to that space.
-    return readSession() ? (spaces.find((s) => s.coachId === DEMO_COACH_ID) ?? null) : null;
+    const space = readSession() ? spaces.find((s) => s.coachId === DEMO_COACH_ID) : undefined;
+    // Copies, like a real backend, so React sees each load as new data.
+    return space ? { ...space } : null;
+  },
+  async updateMySpace(update) {
+    const space = spaces.find((x) => x.coachId === readSession());
+    if (!space) throw new RepositoryError("unauthorized");
+    Object.assign(space, update);
+  },
+  async uploadLogo(file) {
+    const space = spaces.find((x) => x.coachId === readSession());
+    if (!space) throw new RepositoryError("unauthorized");
+    // Demo only: keep the image in memory for this tab.
+    space.logoUrl = URL.createObjectURL(file);
+    return space.logoUrl;
+  },
+  async clearLogo() {
+    const space = spaces.find((x) => x.coachId === readSession());
+    if (space) space.logoUrl = undefined;
   },
   async listPublicPlans(coachId) {
     return coachId === DEMO_COACH_ID ? plans.filter((p) => p.active !== false) : [];

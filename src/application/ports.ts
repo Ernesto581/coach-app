@@ -1,4 +1,4 @@
-import type { Space } from "@/domain/space";
+import type { Space, SpaceUpdate } from "@/domain/space";
 import type { CoachSettings, Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 export interface NewStudentInput {
@@ -58,6 +58,13 @@ export interface CoachRepository {
   getSpace(slug: string): Promise<Space | null>;
   /** Space of the signed-in coach, or of the signed-in student's coach. */
   getMySpace(): Promise<Space | null>;
+
+  /** Signed-in coach edits their brand. */
+  updateMySpace(update: SpaceUpdate): Promise<void>;
+  /** Signed-in coach uploads a new logo (PNG, JPG or WebP, max 2 MB); returns its URL. */
+  uploadLogo(file: File): Promise<string>;
+  /** Signed-in coach goes back to showing their brand name as text. */
+  clearLogo(): Promise<void>;
 
   /** Active plans of a trainer (public page). */
   listPublicPlans(coachId: string): Promise<Plan[]>;

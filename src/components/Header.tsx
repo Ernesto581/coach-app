@@ -17,18 +17,25 @@ export function ProductLogo({ size = "sm" }: { size?: "sm" | "lg" }) {
   );
 }
 
+/** Fired after the coach edits their brand so the header reloads it. */
+export const SPACE_UPDATED_EVENT = "space-updated";
+
 /** Space of the signed-in user; also recolors the whole app with its accent. */
 function useMySpace(enabled: boolean): Space | null {
   const [space, setSpace] = useState<Space | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    repository
-      .getMySpace()
-      .then((s) => alive && setSpace(s))
-      .catch(() => undefined);
+    const load = () =>
+      repository
+        .getMySpace()
+        .then((s) => alive && setSpace(s))
+        .catch(() => undefined);
+    load();
+    window.addEventListener(SPACE_UPDATED_EVENT, load);
     return () => {
       alive = false;
+      window.removeEventListener(SPACE_UPDATED_EVENT, load);
     };
   }, [enabled]);
   useEffect(() => {
