@@ -1,3 +1,4 @@
+import type { Subscription } from "@/domain/subscription";
 import type { Space } from "@/domain/space";
 import type { Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
@@ -40,8 +41,14 @@ export const spaces: Space[] = [
   },
 ];
 
+/** Demo subscription per coach id. */
+export const subscriptions: Record<string, Subscription> = {
+  [DEMO_COACH_ID]: { status: "trialing", trialEndsAt: new Date(Date.now() + 9 * 86_400_000).toISOString() },
+};
+
 export const users: User[] = [
   { id: "u-coach", email: "santiago@demo.test", role: "coach", name: "Santiago" },
+  { id: "u-admin", email: "admin@demo.test", role: "admin", name: "Admin" },
   { id: "u-lucia", email: "lucia@demo.test", role: "student", name: "Lucía Fernández" },
   { id: "u-martina", email: "martina@demo.test", role: "student", name: "Martina Gómez" },
   { id: "u-camila", email: "camila@demo.test", role: "student", name: "Camila Ruiz" },

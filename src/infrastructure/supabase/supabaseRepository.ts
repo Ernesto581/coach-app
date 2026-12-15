@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { RepositoryError, type CoachRepository } from "@/application/ports";
+import { RepositoryError, type AdminCoachRow, type CoachRepository } from "@/application/ports";
+import type { SubscriptionStatus } from "@/domain/subscription";
 import { LOGO_MAX_BYTES, LOGO_TYPES, spaceUpdateErrors, type Space } from "@/domain/space";
 import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
 
@@ -11,6 +12,21 @@ const STUDENT_SELECT = `
   progress_entries ( recorded_on, weight_kg, waist_cm ),
   workout_logs ( performed_on, day_label, exercises, notes )
 `;
+
+interface AdminOverviewRow {
+  coach_id: string;
+  slug: string;
+  display_name: string;
+  coach_name: string;
+  email: string;
+  created_at: string;
+  students: number | string;
+  students_active_14d: number | string;
+  last_workout: string | null;
+  status: string | null;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+}
 
 const PLAN_SELECT = "id, name, monthly_price, price_label, features, highlighted, active, sort_order";
 const SPACE_SELECT = "coach_id, slug, display_name, trainer_name, tagline, whatsapp, accent_color, logo_url";
@@ -359,6 +375,42 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         { onConflict: "student_id,performed_on,day_label" },
       );
       if (error) throw new RepositoryError("save_failed");
+    },
+    async adminOverview() {
+      const { data, error } = await client.rpc("admin_overview");
+      if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "load_failed");
+      return (data as AdminOverviewRow[]).map(
+        (r): AdminCoachRow => ({
+          coachId: r.coach_id,
+          slug: r.slug,
+          displayName: r.display_name,
+          coachName: r.coach_name,
+          email: r.email,
+          createdAt: r.created_at,
+          students: Number(r.students),
+          activeStudents: Number(r.students_active_14d),
+          lastWorkout: r.last_workout ?? undefined,
+          subscription: r.status
+            ? {
+                status: r.status as SubscriptionStatus,
+                trialEndsAt: r.trial_ends_at ?? new Date(0).toISOString(),
+                currentPeriodEnd: r.current_period_end ?? undefined,
+              }
+            : null,
+        }),
+      );
+    },
+    async adminExtendTrial(coachId, days) {
+      const { error } = await client.rpc("admin_extend_trial", { p_coach_id: coachId, p_days: days });
+      if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "save_failed");
+    },
+    async adminRecordPayment(coachId, months) {
+      const { error } = await client.rpc("admin_record_payment", { p_coach_id: coachId, p_months: months });
+      if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "save_failed");
+    },
+    async adminCancelSubscription(coachId) {
+      const { error } = await client.rpc("admin_cancel_subscription", { p_coach_id: coachId });
+      if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "save_failed");
     },
     async getCoachSettings() {
       const userId = await sessionUserId();

@@ -1,4 +1,5 @@
 import type { Space, SpaceUpdate } from "@/domain/space";
+import type { Subscription } from "@/domain/subscription";
 import type { CoachSettings, Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 export interface NewStudentInput {
@@ -45,6 +46,21 @@ export interface CoachSignupResult {
   needsEmailConfirmation: boolean;
 }
 
+/** One trainer as the platform admin sees it. */
+export interface AdminCoachRow {
+  coachId: string;
+  slug: string;
+  displayName: string;
+  coachName: string;
+  email: string;
+  createdAt: string;
+  students: number;
+  /** Students who logged a workout in the last 14 days. */
+  activeStudents: number;
+  lastWorkout?: string;
+  subscription: Subscription | null;
+}
+
 export interface CoachRepository {
   signIn(email: string, password: string): Promise<User | null>;
   signOut(): Promise<void>;
@@ -85,6 +101,13 @@ export interface CoachRepository {
   logProgress(entry: ProgressEntry): Promise<void>;
   /** Signed-in student logs (or corrects) a completed session. */
   logWorkout(log: WorkoutLog): Promise<void>;
+
+  /** Platform admin only. */
+  adminOverview(): Promise<AdminCoachRow[]>;
+  adminExtendTrial(coachId: string, days: number): Promise<void>;
+  /** Records a manual payment for whole months and activates the subscription. */
+  adminRecordPayment(coachId: string, months: number): Promise<void>;
+  adminCancelSubscription(coachId: string): Promise<void>;
 
   getCoachSettings(): Promise<CoachSettings>;
   saveCoachSettings(settings: CoachSettings): Promise<void>;

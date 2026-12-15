@@ -51,6 +51,7 @@ const MESSAGES: Record<string, string> = {
   invalid_plan: "El plan elegido no es válido.",
   invalid_date: "La fecha no es válida.",
   unauthorized: "Tu sesión expiró. Volvé a ingresar.",
+  load_failed: "No pudimos cargar los datos. Probá de nuevo.",
   forbidden: "No tenés permiso para hacer esto.",
   routine_locked: "Tu rutina está pausada porque la cuota venció.",
 };
