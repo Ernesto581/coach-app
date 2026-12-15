@@ -102,6 +102,9 @@ export interface CoachRepository {
   /** Signed-in student logs (or corrects) a completed session. */
   logWorkout(log: WorkoutLog): Promise<void>;
 
+  /** Subscription of the signed-in coach; null for anyone else. */
+  getMySubscription(): Promise<Subscription | null>;
+
   /** Platform admin only. */
   adminOverview(): Promise<AdminCoachRow[]>;
   adminExtendTrial(coachId: string, days: number): Promise<void>;

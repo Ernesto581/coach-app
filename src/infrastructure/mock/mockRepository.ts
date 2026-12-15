@@ -1,5 +1,6 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
 import { adherence } from "@/domain/adherence";
+import { subscriptionState } from "@/domain/subscription";
 import { membershipStatus } from "@/domain/membership";
 import type { CoachSettings, Student } from "@/domain/types";
 import { DEMO_COACH_ID, DEMO_PASSWORD, plans, spaces, students, subscriptions, users } from "./data";
@@ -76,11 +77,13 @@ export const mockRepository: CoachRepository = {
     return space ? { ...space } : null;
   },
   async updateMySpace(update) {
+    requireLiveCoach();
     const space = spaces.find((x) => x.coachId === readSession());
     if (!space) throw new RepositoryError("unauthorized");
     Object.assign(space, update);
   },
   async uploadLogo(file) {
+    requireLiveCoach();
     const space = spaces.find((x) => x.coachId === readSession());
     if (!space) throw new RepositoryError("unauthorized");
     // Demo only: keep the image in memory for this tab.
@@ -88,6 +91,7 @@ export const mockRepository: CoachRepository = {
     return space.logoUrl;
   },
   async clearLogo() {
+    requireLiveCoach();
     const space = spaces.find((x) => x.coachId === readSession());
     if (space) space.logoUrl = undefined;
   },
@@ -115,6 +119,7 @@ export const mockRepository: CoachRepository = {
   },
   // Mutations only live in memory until the page reloads.
   async savePlan(plan) {
+    requireLiveCoach();
     if (plan.id) {
       const i = plans.findIndex((p) => p.id === plan.id);
       if (i >= 0) plans[i] = { ...plan, id: plan.id };
@@ -123,6 +128,7 @@ export const mockRepository: CoachRepository = {
     }
   },
   async createStudent(input) {
+    requireLiveCoach();
     if (users.some((u) => u.email === input.email.trim().toLowerCase())) throw new RepositoryError("email_taken");
     const userId = `u-${Date.now()}`;
     users.push({ id: userId, email: input.email.trim().toLowerCase(), role: "student", name: input.fullName });
@@ -141,11 +147,13 @@ export const mockRepository: CoachRepository = {
     return id;
   },
   async updateStudent(studentId, update) {
+    requireLiveCoach();
     const s = students.find((x) => x.id === studentId);
     if (!s) throw new RepositoryError("not_found");
     Object.assign(s, { goal: update.goal, planId: update.planId ?? "", membershipDueDate: update.membershipDueDate ?? "" });
   },
   async saveRoutine(studentId, routine) {
+    requireLiveCoach();
     const s = students.find((x) => x.id === studentId);
     if (!s) throw new RepositoryError("not_found");
     s.routine = routine;
@@ -161,6 +169,10 @@ export const mockRepository: CoachRepository = {
     s.workouts = [log, ...s.workouts.filter((w) => !(w.date === log.date && w.dayLabel === log.dayLabel))].sort((a, b) =>
       b.date.localeCompare(a.date),
     );
+  },
+  async getMySubscription() {
+    const sub = subscriptions[readSession() ?? ""];
+    return sub ? { ...sub } : null;
   },
   async adminOverview() {
     requireAdmin();
@@ -209,9 +221,18 @@ export const mockRepository: CoachRepository = {
     return { ...settings };
   },
   async saveCoachSettings(next) {
+    requireLiveCoach();
     settings = { ...next };
   },
 };
+
+/** Mirrors the database lock: a coach with a lapsed subscription is read-only. */
+function requireLiveCoach() {
+  const sub = subscriptions[readSession() ?? ""];
+  if (!sub) return;
+  const kind = subscriptionState(sub).kind;
+  if (kind !== "trial" && kind !== "active") throw new RepositoryError("read_only");
+}
 
 function requireAdmin() {
   if (users.find((u) => u.id === readSession())?.role !== "admin") throw new RepositoryError("forbidden");

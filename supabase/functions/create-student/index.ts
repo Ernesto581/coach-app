@@ -33,6 +33,19 @@ Deno.serve(async (req) => {
   const { data: profile } = await admin.from("profiles").select("role").eq("id", coachId).maybeSingle();
   if (profile?.role !== "coach") return json(403, { error: "forbidden" });
 
+  // The service role skips RLS, so apply the subscription lock here too
+  // (same rule as private.coach_subscription_ok and src/domain/subscription.ts).
+  const { data: sub } = await admin
+    .from("subscriptions")
+    .select("status, trial_ends_at, current_period_end")
+    .eq("coach_id", coachId)
+    .maybeSingle();
+  const now = Date.now();
+  const live =
+    (sub?.status === "trialing" && Date.parse(sub.trial_ends_at) > now) ||
+    (sub?.status === "active" && (!sub.current_period_end || Date.parse(sub.current_period_end) > now));
+  if (!live) return json(402, { error: "read_only" });
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();

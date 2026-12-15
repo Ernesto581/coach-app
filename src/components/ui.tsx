@@ -52,6 +52,7 @@ const MESSAGES: Record<string, string> = {
   invalid_date: "La fecha no es válida.",
   unauthorized: "Tu sesión expiró. Volvé a ingresar.",
   load_failed: "No pudimos cargar los datos. Probá de nuevo.",
+  read_only: "No se guardó: tu cuenta está en modo solo lectura hasta que renueves tu suscripción.",
   forbidden: "No tenés permiso para hacer esto.",
   routine_locked: "Tu rutina está pausada porque la cuota venció.",
 };
