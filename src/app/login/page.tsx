@@ -40,7 +40,7 @@ export default function LoginPage() {
         setError("Email o contraseña incorrectos.");
         return;
       }
-      router.push(user.role === "coach" ? "/coach" : "/student");
+      router.push(user.role === "admin" ? "/admin" : user.role === "coach" ? "/coach" : "/student");
     } catch {
       setError("No pudimos conectar. Probá de nuevo en unos segundos.");
     } finally {
@@ -98,7 +98,7 @@ export default function LoginPage() {
           <div className="mt-4 rounded-xl border border-dashed border-border p-4 text-xs text-muted">
             <p className="font-semibold text-foreground">Modo demo sin conexión</p>
             <p className="mt-1">
-              Entrenador: <code>santiago@demo.test</code> · Alumnas: <code>lucia@demo.test</code>, <code>martina@demo.test</code>,{" "}
+              Admin: <code>admin@demo.test</code> · Entrenador: <code>santiago@demo.test</code> · Alumnas: <code>lucia@demo.test</code>, <code>martina@demo.test</code>,{" "}
               <code>camila@demo.test</code>
             </p>
             <p>

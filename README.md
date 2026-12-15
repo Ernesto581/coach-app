@@ -54,3 +54,14 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the
 
 - Public sign-ups should be disabled in the Supabase dashboard (Authentication > Sign In / Providers) so only the coach adds accounts.
 - The WhatsApp number in `src/config/brand.ts` is a placeholder.
+
+## Platform admin
+
+`/admin` lists every trainer with students, recent activity and subscription state, and lets the owner record manual payments, extend trials or cancel. To make an account an admin, create the user in Supabase (Authentication → Users → Add user), then run in the SQL editor:
+
+```sql
+insert into public.profiles (id, role, full_name)
+select id, 'admin', 'Admin' from auth.users where email = 'YOUR_EMAIL';
+```
+
+Admins read nothing through table policies; they only use the `admin_*` functions, which check the role first.

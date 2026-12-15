@@ -1,7 +1,8 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
+import { adherence } from "@/domain/adherence";
 import { membershipStatus } from "@/domain/membership";
 import type { CoachSettings, Student } from "@/domain/types";
-import { DEMO_COACH_ID, DEMO_PASSWORD, plans, spaces, students, users } from "./data";
+import { DEMO_COACH_ID, DEMO_PASSWORD, plans, spaces, students, subscriptions, users } from "./data";
 
 /** Offline demo adapter. Session kept in localStorage; NOT secure. */
 const KEY = "coach-app:mock-session";
@@ -53,6 +54,7 @@ export const mockRepository: CoachRepository = {
       whatsapp: "",
       accentColor: "#f8dd1b",
     });
+    subscriptions[id] = { status: "trialing", trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString() };
     writeSession(id);
     return { needsEmailConfirmation: false };
   },
@@ -65,7 +67,11 @@ export const mockRepository: CoachRepository = {
   },
   async getMySpace() {
     // The demo has a single coach: every signed-in user belongs to that space.
-    const space = readSession() ? spaces.find((s) => s.coachId === DEMO_COACH_ID) : undefined;
+    const id = readSession();
+    const own = spaces.find((s) => s.coachId === id);
+    // Demo students all belong to the demo coach; the admin has no space.
+    const isStudent = users.find((u) => u.id === id)?.role === "student";
+    const space = own ?? (isStudent ? spaces.find((s) => s.coachId === DEMO_COACH_ID) : undefined);
     // Copies, like a real backend, so React sees each load as new data.
     return space ? { ...space } : null;
   },
@@ -156,6 +162,49 @@ export const mockRepository: CoachRepository = {
       b.date.localeCompare(a.date),
     );
   },
+  async adminOverview() {
+    requireAdmin();
+    return spaces.map((space) => {
+      const coach = users.find((u) => u.id === space.coachId);
+      const owned = space.coachId === DEMO_COACH_ID ? students : [];
+      const dates = owned.flatMap((s) => s.workouts.map((w) => w.date)).sort();
+      const recent = owned.filter((s) => adherence(s.workouts).recentSessions > 0).length;
+      const sub = subscriptions[space.coachId];
+      return {
+        coachId: space.coachId,
+        slug: space.slug,
+        displayName: space.displayName,
+        coachName: coach?.name ?? "",
+        email: coach?.email ?? "",
+        createdAt: new Date(2026, 11, 1).toISOString(),
+        students: owned.length,
+        activeStudents: recent,
+        lastWorkout: dates[dates.length - 1],
+        subscription: sub ? { ...sub } : null,
+      };
+    });
+  },
+  async adminExtendTrial(coachId, days) {
+    requireAdmin();
+    const sub = subscriptions[coachId];
+    if (!sub || sub.status === "active") throw new RepositoryError("save_failed");
+    const base = Math.max(Date.parse(sub.trialEndsAt), Date.now());
+    subscriptions[coachId] = { ...sub, status: "trialing", trialEndsAt: new Date(base + days * 86_400_000).toISOString() };
+  },
+  async adminRecordPayment(coachId, months) {
+    requireAdmin();
+    const sub = subscriptions[coachId];
+    if (!sub) throw new RepositoryError("save_failed");
+    const end = new Date(Math.max(sub.currentPeriodEnd ? Date.parse(sub.currentPeriodEnd) : 0, Date.now()));
+    end.setMonth(end.getMonth() + months);
+    subscriptions[coachId] = { ...sub, status: "active", currentPeriodEnd: end.toISOString() };
+  },
+  async adminCancelSubscription(coachId) {
+    requireAdmin();
+    const sub = subscriptions[coachId];
+    if (!sub) throw new RepositoryError("save_failed");
+    subscriptions[coachId] = { ...sub, status: "canceled" };
+  },
   async getCoachSettings() {
     return { ...settings };
   },
@@ -163,5 +212,9 @@ export const mockRepository: CoachRepository = {
     settings = { ...next };
   },
 };
+
+function requireAdmin() {
+  if (users.find((u) => u.id === readSession())?.role !== "admin") throw new RepositoryError("forbidden");
+}
 
 let settings: CoachSettings = { blockRoutineWhenOverdue: false };
