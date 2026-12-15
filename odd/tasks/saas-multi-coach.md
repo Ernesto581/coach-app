@@ -1,0 +1,27 @@
+# SaaS for independent trainers
+
+Objective: turn the Santix app into a product any independent personal trainer can sign up for, brand and pay for. Santix becomes the first customer.
+Branch: one `feat/*` branch per unit, each merged through its own PR (user rule). Strategy: ask-on-risk. Test runner: Vitest (`npm test`) plus SQL RLS probes.
+
+## Specs
+
+- S1 Sell it as a product, not only for Santiago. User's words: "vamos a pensar en una variante a esto, pero q se pueda vender, no q sea solo de santiago, queremos q sea algo q se peuda distribuir y usar por cualquiera q quiera comprarlo, venderlo como un producto"
+- S2 Model: one shared app (SaaS) for independent personal trainers, not gyms with several coaches. User picked "como la primera" for both choices.
+- S3 Each trainer has their own space: slug, name, trainer name, tagline, WhatsApp, accent color and logo. Their public page lists only their own plans.
+- S4 Trainers sign up themselves and get a free trial. Assumption: 14 days.
+- S5 Subscription billing. Assumption: Mercado Pago. Blocked until the user provides an account and credentials.
+- S6 Security: one trainer, or a student, can never read or change another trainer's data, plans or subscription state.
+
+## Tasks
+
+- T1 [S3,S6] spaces + subscriptions tables, plans restricted to coaches, Santix seeded as first space. Route: inline. Status: done (RLS probes: anon reads spaces not subscriptions; student cannot insert plans or spaces, update spaces, or read subscriptions; coach updates own space and inserts own plans but cannot change own subscription).
+- T2 [S3] product landing at `/`, coach page at `/[slug]`, brand loaded per space (logo, color). Route: inline. Status: pending.
+- T3 [S4] coach self-signup with trial. Route: inline. Status: pending.
+- T4 [S3] coach edits brand and uploads logo (Supabase Storage). Status: pending.
+- T5 [S4,S5] trial expiry gating and Mercado Pago subscription. Status: blocked (credentials).
+- T6 platform admin view. Status: pending.
+
+## Log
+
+- L1 (2026-12-15) User: "vamos a pensar en una variante a esto, pero q se pueda vender, no q sea solo de santiago, queremos q sea algo q se peuda distribuir y usar por cualquiera q quiera comprarlo, venderlo como un producto". Then: "como la primera vamos alla".
+- L2 Exploration: schema is already per-coach (plans.coach_id, students.coach_id). Gap found: the "plans: coach manages own" policy lets any authenticated user, students included, insert plans under their own id, and the landing page lists all active plans. Fixed in T1.
