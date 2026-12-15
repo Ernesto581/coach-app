@@ -31,10 +31,28 @@ export class RepositoryError extends Error {
  * Data access port. The UI depends only on this interface.
  * Adapters: Supabase (real backend) and an in-memory mock (offline demo).
  */
+export interface CoachSignupInput {
+  email: string;
+  password: string;
+  fullName: string;
+  /** Brand shown to students, e.g. "Santix". */
+  displayName: string;
+  slug: string;
+}
+
+export interface CoachSignupResult {
+  /** True when the account must be confirmed by email before signing in. */
+  needsEmailConfirmation: boolean;
+}
+
 export interface CoachRepository {
   signIn(email: string, password: string): Promise<User | null>;
   signOut(): Promise<void>;
   currentUser(): Promise<User | null>;
+
+  /** Trainer signup: creates the account, its space and a free trial. */
+  signUpCoach(input: CoachSignupInput): Promise<CoachSignupResult>;
+  isSlugAvailable(slug: string): Promise<boolean>;
 
   /** Public page of a trainer, by slug. */
   getSpace(slug: string): Promise<Space | null>;

@@ -169,6 +169,30 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       const authUser = data.session?.user;
       return authUser ? profileFor(authUser.id, authUser.email ?? "") : null;
     },
+    async signUpCoach(input) {
+      const { data, error } = await client.auth.signUp({
+        email: input.email.trim(),
+        password: input.password,
+        options: {
+          emailRedirectTo: typeof window === "undefined" ? undefined : `${window.location.origin}/login`,
+          data: { signup: "coach", full_name: input.fullName.trim(), display_name: input.displayName.trim(), slug: input.slug },
+        },
+      });
+      if (error) {
+        if (/already registered/i.test(error.message)) throw new RepositoryError("email_taken");
+        if (/password/i.test(error.message)) throw new RepositoryError("weak_password");
+        // The signup trigger rejected the data, most likely a slug taken in the meantime.
+        throw new RepositoryError("signup_failed");
+      }
+      // With email confirmation on, an existing email returns a user without identities.
+      if (data.user && data.user.identities?.length === 0) throw new RepositoryError("email_taken");
+      return { needsEmailConfirmation: !data.session };
+    },
+    async isSlugAvailable(slug) {
+      const { data, error } = await client.rpc("slug_available", { p_slug: slug });
+      if (error) throw error;
+      return data === true;
+    },
     async getSpace(slug) {
       const { data, error } = await client.from("spaces").select(SPACE_SELECT).eq("slug", slug).maybeSingle();
       if (error) throw error;
