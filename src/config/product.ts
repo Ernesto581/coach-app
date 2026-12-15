@@ -3,6 +3,8 @@ export const product = {
   name: "Entreno",
   tagline: "La app para tus alumnas, con tu marca",
   trialDays: 14,
+  /** Where trainers write to activate or renew. Digits only; empty until set. */
+  salesWhatsapp: "",
 };
 
 export function formatArs(amount: number): string {

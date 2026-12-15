@@ -28,6 +28,16 @@ interface AdminOverviewRow {
   current_period_end: string | null;
 }
 
+/**
+ * Coach writes are refused by RLS when the subscription lapsed: inserts fail with
+ * 42501 and updates touch zero rows. Both surface as `read_only`.
+ */
+function coachWriteError(error: { code?: string } | null, rows?: unknown[] | null): RepositoryError | null {
+  if (error) return new RepositoryError(error.code === "42501" ? "read_only" : "save_failed");
+  if (rows !== undefined && (!rows || rows.length === 0)) return new RepositoryError("read_only");
+  return null;
+}
+
 const PLAN_SELECT = "id, name, monthly_price, price_label, features, highlighted, active, sort_order";
 const SPACE_SELECT = "coach_id, slug, display_name, trainer_name, tagline, whatsapp, accent_color, logo_url";
 
@@ -239,7 +249,8 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         })
         .eq("coach_id", userId)
         .select("coach_id");
-      if (error || !data?.length) throw new RepositoryError("save_failed");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
     },
     async uploadLogo(file) {
       const userId = await sessionUserId();
@@ -249,17 +260,20 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       // A new name per upload avoids stale caches and needs no update rights on old files.
       const path = `${userId}/logo-${Date.now()}.${ext}`;
       const { error: uploadError } = await client.storage.from("logos").upload(path, file, { contentType: file.type });
-      if (uploadError) throw new RepositoryError("save_failed");
+      // Storage reports RLS refusals as 403 with a policy message.
+      if (uploadError) throw new RepositoryError(/row-level security|403/i.test(uploadError.message) ? "read_only" : "save_failed");
       const url = client.storage.from("logos").getPublicUrl(path).data.publicUrl;
       const { data, error } = await client.from("spaces").update({ logo_url: url }).eq("coach_id", userId).select("coach_id");
-      if (error || !data?.length) throw new RepositoryError("save_failed");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
       return url;
     },
     async clearLogo() {
       const userId = await sessionUserId();
       if (!userId) throw new RepositoryError("unauthorized");
-      const { error } = await client.from("spaces").update({ logo_url: null }).eq("coach_id", userId);
-      if (error) throw new RepositoryError("save_failed");
+      const { data, error } = await client.from("spaces").update({ logo_url: null }).eq("coach_id", userId).select("coach_id");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
     },
     async listPublicPlans(coachId) {
       const { data, error } = await client
@@ -291,10 +305,11 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         active: plan.active ?? true,
         sort_order: plan.sortOrder ?? 0,
       };
-      const { error } = plan.id
-        ? await client.from("plans").update(row).eq("id", plan.id)
-        : await client.from("plans").insert(row);
-      if (error) throw new RepositoryError("save_failed");
+      const { data, error } = plan.id
+        ? await client.from("plans").update(row).eq("id", plan.id).select("id")
+        : await client.from("plans").insert(row).select("id");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
     },
     async createStudent(input) {
       const { data, error } = await client.functions.invoke<{ studentId: string }>("create-student", { body: input });
@@ -312,11 +327,13 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       return data.studentId;
     },
     async updateStudent(studentId, update) {
-      const { error } = await client
+      const { data, error } = await client
         .from("students")
         .update({ goal: update.goal.trim(), plan_id: update.planId, membership_due_date: update.membershipDueDate })
-        .eq("id", studentId);
-      if (error) throw new RepositoryError("save_failed");
+        .eq("id", studentId)
+        .select("id");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
     },
     async saveRoutine(studentId, routine) {
       const { error } = await client.rpc("save_routine", {
@@ -324,7 +341,8 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         p_title: routine.title,
         p_days: routine.days,
       });
-      if (error) throw new RepositoryError("save_failed");
+      const failure = coachWriteError(error);
+      if (failure) throw failure;
     },
     async logProgress(entry) {
       const student = await this.getMyStudent();
@@ -375,6 +393,22 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         { onConflict: "student_id,performed_on,day_label" },
       );
       if (error) throw new RepositoryError("save_failed");
+    },
+    async getMySubscription() {
+      const userId = await sessionUserId();
+      if (!userId) return null;
+      const { data, error } = await client
+        .from("subscriptions")
+        .select("status, trial_ends_at, current_period_end")
+        .eq("coach_id", userId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return {
+        status: data.status as SubscriptionStatus,
+        trialEndsAt: data.trial_ends_at,
+        currentPeriodEnd: data.current_period_end ?? undefined,
+      };
     },
     async adminOverview() {
       const { data, error } = await client.rpc("admin_overview");
@@ -431,7 +465,8 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         block_routine_when_overdue: settings.blockRoutineWhenOverdue,
         updated_at: new Date().toISOString(),
       });
-      if (error) throw new RepositoryError("save_failed");
+      const failure = coachWriteError(error);
+      if (failure) throw failure;
     },
   };
 }
