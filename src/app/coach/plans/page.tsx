@@ -87,7 +87,7 @@ function PlanForm({ plan, nextOrder, onSaved }: { plan?: Plan; nextOrder: number
 
 function PlansPage({ user }: { user: User }) {
   const [version, setVersion] = useState(0);
-  const state = useQuery(() => repository.listPlans(), String(version));
+  const state = useQuery(() => repository.listMyPlans(), String(version));
   const reload = () => setVersion((v) => v + 1);
   return (
     <>

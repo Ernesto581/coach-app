@@ -15,7 +15,7 @@ Branch: one `feat/*` branch per unit, each merged through its own PR (user rule)
 ## Tasks
 
 - T1 [S3,S6] spaces + subscriptions tables, plans restricted to coaches, Santix seeded as first space. Route: inline. Status: done (RLS probes: anon reads spaces not subscriptions; student cannot insert plans or spaces, update spaces, or read subscriptions; coach updates own space and inserts own plans but cannot change own subscription).
-- T2 [S3] product landing at `/`, coach page at `/[slug]`, brand loaded per space (logo, color). Route: inline. Status: pending.
+- T2 [S3] product landing at `/`, coach page at `/[slug]`, brand loaded per space (logo, color). Route: inline. Status: done (browser: /, /santix, /login?space=santix render; unknown slug 404; 16 unit tests).
 - T3 [S4] coach self-signup with trial. Route: inline. Status: pending.
 - T4 [S3] coach edits brand and uploads logo (Supabase Storage). Status: pending.
 - T5 [S4,S5] trial expiry gating and Mercado Pago subscription. Status: blocked (credentials).
@@ -25,3 +25,4 @@ Branch: one `feat/*` branch per unit, each merged through its own PR (user rule)
 
 - L1 (2026-12-15) User: "vamos a pensar en una variante a esto, pero q se pueda vender, no q sea solo de santiago, queremos q sea algo q se peuda distribuir y usar por cualquiera q quiera comprarlo, venderlo como un producto". Then: "como la primera vamos alla".
 - L2 Exploration: schema is already per-coach (plans.coach_id, students.coach_id). Gap found: the "plans: coach manages own" policy lets any authenticated user, students included, insert plans under their own id, and the landing page lists all active plans. Fixed in T1.
+- L3 (2026-12-15) T2: product name is a placeholder ("Entreno", in `src/config/product.ts`) until the user picks the final name. Old Santix landing moved to `/[slug]`. Coach pages now read only their own plans (`listMyPlans`); public page reads one trainer's active plans (`listPublicPlans`).

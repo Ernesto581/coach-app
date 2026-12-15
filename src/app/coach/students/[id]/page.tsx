@@ -15,7 +15,7 @@ function StudentDetail({ user, id }: { user: User; id: string }) {
   const [version, setVersion] = useState(0);
   const state = useQuery(
     async () => {
-      const [student, plans] = await Promise.all([repository.getStudent(id), repository.listPlans()]);
+      const [student, plans] = await Promise.all([repository.getStudent(id), repository.listMyPlans()]);
       return { student, plans };
     },
     `${id}:${version}`,

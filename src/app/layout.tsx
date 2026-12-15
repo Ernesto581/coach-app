@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Geist } from "next/font/google";
-import { brand } from "@/config/brand";
+import { product } from "@/config/product";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -12,8 +12,8 @@ const display = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: brand.name,
-  description: brand.tagline,
+  title: product.name,
+  description: product.tagline,
 };
 
 export const viewport: Viewport = {

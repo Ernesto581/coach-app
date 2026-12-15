@@ -1,7 +1,7 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
 import { membershipStatus } from "@/domain/membership";
 import type { CoachSettings, Student } from "@/domain/types";
-import { DEMO_PASSWORD, plans, students, users } from "./data";
+import { DEMO_COACH_ID, DEMO_PASSWORD, plans, spaces, students, users } from "./data";
 
 /** Offline demo adapter. Session kept in localStorage; NOT secure. */
 const KEY = "coach-app:mock-session";
@@ -39,7 +39,18 @@ export const mockRepository: CoachRepository = {
     const id = readSession();
     return users.find((u) => u.id === id) ?? null;
   },
-  async listPlans() {
+  async getSpace(slug) {
+    return spaces.find((s) => s.slug === slug) ?? null;
+  },
+  async getMySpace() {
+    // The demo has a single coach: every signed-in user belongs to that space.
+    return readSession() ? (spaces.find((s) => s.coachId === DEMO_COACH_ID) ?? null) : null;
+  },
+  async listPublicPlans(coachId) {
+    return coachId === DEMO_COACH_ID ? plans.filter((p) => p.active !== false) : [];
+  },
+  async listMyPlans() {
+    if (readSession() !== DEMO_COACH_ID) throw new RepositoryError("unauthorized");
     return plans;
   },
   async listStudents() {

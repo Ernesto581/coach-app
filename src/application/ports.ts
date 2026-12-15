@@ -1,3 +1,4 @@
+import type { Space } from "@/domain/space";
 import type { CoachSettings, Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 export interface NewStudentInput {
@@ -35,8 +36,15 @@ export interface CoachRepository {
   signOut(): Promise<void>;
   currentUser(): Promise<User | null>;
 
-  /** Public active plans, or every plan of the signed-in coach. */
-  listPlans(): Promise<Plan[]>;
+  /** Public page of a trainer, by slug. */
+  getSpace(slug: string): Promise<Space | null>;
+  /** Space of the signed-in coach, or of the signed-in student's coach. */
+  getMySpace(): Promise<Space | null>;
+
+  /** Active plans of a trainer (public page). */
+  listPublicPlans(coachId: string): Promise<Plan[]>;
+  /** Every plan of the signed-in coach, inactive included. */
+  listMyPlans(): Promise<Plan[]>;
   savePlan(plan: PlanInput): Promise<void>;
 
   /** Students of the signed-in coach. */
