@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accentInk, slugError, slugify } from "./space";
+import { accentInk, normalizeWhatsapp, slugError, slugify, spaceUpdateErrors } from "./space";
 
 describe("accentInk", () => {
   it("uses dark text on light accents", () => {
@@ -38,5 +38,35 @@ describe("slugError", () => {
     expect(slugError("login")).toBe("reserved");
     expect(slugError("coach")).toBe("reserved");
     expect(slugError("signup")).toBe("reserved");
+  });
+});
+
+describe("spaceUpdateErrors", () => {
+  const valid = {
+    displayName: "Santix",
+    trainerName: "Lawrie Santiago",
+    tagline: "Entrenamiento personalizado",
+    whatsapp: "5491122334455",
+    accentColor: "#f8dd1b",
+  };
+
+  it("accepts a valid update", () => {
+    expect(spaceUpdateErrors(valid)).toEqual({});
+  });
+
+  it("flags each invalid field", () => {
+    expect(
+      spaceUpdateErrors({ displayName: "S", trainerName: "x".repeat(81), tagline: "x".repeat(161), whatsapp: "+54 11", accentColor: "yellow" }),
+    ).toEqual({ displayName: "length", trainerName: "length", tagline: "length", whatsapp: "format", accentColor: "format" });
+  });
+
+  it("allows an empty WhatsApp number", () => {
+    expect(spaceUpdateErrors({ ...valid, whatsapp: "" })).toEqual({});
+  });
+});
+
+describe("normalizeWhatsapp", () => {
+  it("keeps only digits", () => {
+    expect(normalizeWhatsapp("+54 9 11 2233-4455")).toBe("5491122334455");
   });
 });

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RepositoryError, type CoachRepository } from "@/application/ports";
-import type { Space } from "@/domain/space";
+import { LOGO_MAX_BYTES, LOGO_TYPES, spaceUpdateErrors, type Space } from "@/domain/space";
 import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
 
 const STUDENT_SELECT = `
@@ -207,6 +207,43 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       const { data, error } = await client.from("spaces").select(SPACE_SELECT).eq("coach_id", coachId).maybeSingle();
       if (error) throw error;
       return data ? toSpace(data as SpaceRow) : null;
+    },
+    async updateMySpace(update) {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      if (Object.keys(spaceUpdateErrors(update)).length > 0) throw new RepositoryError("invalid_brand");
+      const { data, error } = await client
+        .from("spaces")
+        .update({
+          display_name: update.displayName.trim(),
+          trainer_name: update.trainerName.trim(),
+          tagline: update.tagline.trim(),
+          whatsapp: update.whatsapp,
+          accent_color: update.accentColor,
+        })
+        .eq("coach_id", userId)
+        .select("coach_id");
+      if (error || !data?.length) throw new RepositoryError("save_failed");
+    },
+    async uploadLogo(file) {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const ext = LOGO_TYPES[file.type];
+      if (!ext || file.size > LOGO_MAX_BYTES) throw new RepositoryError("invalid_logo");
+      // A new name per upload avoids stale caches and needs no update rights on old files.
+      const path = `${userId}/logo-${Date.now()}.${ext}`;
+      const { error: uploadError } = await client.storage.from("logos").upload(path, file, { contentType: file.type });
+      if (uploadError) throw new RepositoryError("save_failed");
+      const url = client.storage.from("logos").getPublicUrl(path).data.publicUrl;
+      const { data, error } = await client.from("spaces").update({ logo_url: url }).eq("coach_id", userId).select("coach_id");
+      if (error || !data?.length) throw new RepositoryError("save_failed");
+      return url;
+    },
+    async clearLogo() {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const { error } = await client.from("spaces").update({ logo_url: null }).eq("coach_id", userId);
+      if (error) throw new RepositoryError("save_failed");
     },
     async listPublicPlans(coachId) {
       const { data, error } = await client

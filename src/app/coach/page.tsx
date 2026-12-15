@@ -132,7 +132,10 @@ function CoachHome({ user }: { user: User }) {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-4xl font-bold italic">Panel del entrenador</h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link href="/coach/brand" className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-2">
+              Mi marca
+            </Link>
             <Link href="/coach/plans" className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-2">
               Planes y precios
             </Link>
