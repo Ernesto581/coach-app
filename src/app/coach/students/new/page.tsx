@@ -120,7 +120,7 @@ function NewStudentForm({ plans }: { plans: Plan[] }) {
 }
 
 function NewStudent({ user }: { user: User }) {
-  const plans = useQuery(() => repository.listPlans(), "plans");
+  const plans = useQuery(() => repository.listMyPlans(), "plans");
   return (
     <>
       <Header userName={user.name} />

@@ -1,3 +1,4 @@
+import type { Space } from "@/domain/space";
 import type { Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
 /** ISO date `offsetDays` from today, so demo statuses stay meaningful. */
@@ -23,6 +24,21 @@ export const DEMO_PASSWORD = "demo123";
 function workouts(daysAgo: number[], dayLabel: string): WorkoutLog[] {
   return daysAgo.map((d) => ({ date: relativeDate(-d), dayLabel, exercises: [] }));
 }
+
+export const DEMO_COACH_ID = "u-coach";
+
+export const spaces: Space[] = [
+  {
+    coachId: DEMO_COACH_ID,
+    slug: "santix",
+    displayName: "Santix",
+    trainerName: "Lawrie Santiago",
+    tagline: "Entrenamiento personalizado, presencial y online",
+    whatsapp: "",
+    accentColor: "#f8dd1b",
+    logoUrl: "/brand/santix-logo.png",
+  },
+];
 
 export const users: User[] = [
   { id: "u-coach", email: "santiago@demo.test", role: "coach", name: "Santiago" },

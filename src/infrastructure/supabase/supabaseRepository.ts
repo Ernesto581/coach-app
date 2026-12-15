@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RepositoryError, type CoachRepository } from "@/application/ports";
+import type { Space } from "@/domain/space";
 import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
 
 const STUDENT_SELECT = `
@@ -10,6 +11,33 @@ const STUDENT_SELECT = `
   progress_entries ( recorded_on, weight_kg, waist_cm ),
   workout_logs ( performed_on, day_label, exercises, notes )
 `;
+
+const PLAN_SELECT = "id, name, monthly_price, price_label, features, highlighted, active, sort_order";
+const SPACE_SELECT = "coach_id, slug, display_name, trainer_name, tagline, whatsapp, accent_color, logo_url";
+
+interface SpaceRow {
+  coach_id: string;
+  slug: string;
+  display_name: string;
+  trainer_name: string;
+  tagline: string;
+  whatsapp: string;
+  accent_color: string;
+  logo_url: string | null;
+}
+
+function toSpace(row: SpaceRow): Space {
+  return {
+    coachId: row.coach_id,
+    slug: row.slug,
+    displayName: row.display_name,
+    trainerName: row.trainer_name,
+    tagline: row.tagline,
+    whatsapp: row.whatsapp,
+    accentColor: row.accent_color,
+    logoUrl: row.logo_url ?? undefined,
+  };
+}
 
 interface WorkoutRow {
   performed_on: string;
@@ -141,11 +169,35 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       const authUser = data.session?.user;
       return authUser ? profileFor(authUser.id, authUser.email ?? "") : null;
     },
-    async listPlans() {
+    async getSpace(slug) {
+      const { data, error } = await client.from("spaces").select(SPACE_SELECT).eq("slug", slug).maybeSingle();
+      if (error) throw error;
+      return data ? toSpace(data as SpaceRow) : null;
+    },
+    async getMySpace() {
+      const userId = await sessionUserId();
+      if (!userId) return null;
+      // A coach owns a space; a student belongs to her coach's space.
+      const { data: own } = await client.from("students").select("coach_id").eq("profile_id", userId).maybeSingle();
+      const coachId = (own as { coach_id: string } | null)?.coach_id ?? userId;
+      const { data, error } = await client.from("spaces").select(SPACE_SELECT).eq("coach_id", coachId).maybeSingle();
+      if (error) throw error;
+      return data ? toSpace(data as SpaceRow) : null;
+    },
+    async listPublicPlans(coachId) {
       const { data, error } = await client
         .from("plans")
-        .select("id, name, monthly_price, price_label, features, highlighted, active, sort_order")
+        .select(PLAN_SELECT)
+        .eq("coach_id", coachId)
+        .eq("active", true)
         .order("sort_order");
+      if (error) throw error;
+      return (data as PlanRow[]).map(toPlan);
+    },
+    async listMyPlans() {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      const { data, error } = await client.from("plans").select(PLAN_SELECT).eq("coach_id", userId).order("sort_order");
       if (error) throw error;
       return (data as PlanRow[]).map(toPlan);
     },

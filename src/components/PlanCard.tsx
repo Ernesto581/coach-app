@@ -1,7 +1,9 @@
 import type { Plan } from "@/domain/types";
-import { formatArs, whatsappLink } from "@/config/brand";
+import { formatArs } from "@/config/product";
+import { whatsappLink } from "@/domain/space";
 
-export function PlanCard({ plan }: { plan: Plan }) {
+export function PlanCard({ plan, whatsapp }: { plan: Plan; whatsapp: string }) {
+  const contact = whatsappLink(whatsapp, `Hola! Quiero info sobre el plan ${plan.name}.`);
   const price =
     plan.monthlyPrice === null ? plan.priceLabel ?? "Consultar" : plan.monthlyPrice === 0 ? "$0" : formatArs(plan.monthlyPrice);
   return (
@@ -28,16 +30,18 @@ export function PlanCard({ plan }: { plan: Plan }) {
           </li>
         ))}
       </ul>
-      <a
-        href={whatsappLink(`Hola! Quiero info sobre el plan ${plan.name}.`)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`mt-6 rounded-lg px-4 py-2.5 text-center text-sm font-semibold ${
-          plan.highlighted ? "bg-accent text-accent-ink" : "border border-border hover:bg-surface-2"
-        }`}
-      >
-        Consultar por WhatsApp
-      </a>
+      {contact && (
+        <a
+          href={contact}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`mt-6 rounded-lg px-4 py-2.5 text-center text-sm font-semibold ${
+            plan.highlighted ? "bg-accent text-accent-ink" : "border border-border hover:bg-surface-2"
+          }`}
+        >
+          Consultar por WhatsApp
+        </a>
+      )}
     </article>
   );
 }

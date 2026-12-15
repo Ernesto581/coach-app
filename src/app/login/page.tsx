@@ -1,9 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Logo } from "@/components/Header";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { ProductLogo } from "@/components/Header";
+import { SpaceLogo, spaceThemeVars } from "@/components/SpaceBrand";
+import type { Space } from "@/domain/space";
 import { repository, usingMockData } from "@/lib/repository";
+
+/** Branding of the space the visitor came from (`/login?space=slug`), if any. */
+function useSpaceFromQuery(): Space | null {
+  const [space, setSpace] = useState<Space | null>(null);
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get("space");
+    if (!slug) return;
+    repository
+      .getSpace(slug)
+      .then(setSpace)
+      .catch(() => undefined);
+  }, []);
+  return space;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,6 +28,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const space = useSpaceFromQuery();
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -31,10 +49,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center px-4 py-10">
+    <main className="grid min-h-dvh place-items-center px-4 py-10" style={space ? spaceThemeVars(space) : undefined}>
       <div className="w-full max-w-sm">
         <div className="mb-8 flex justify-center">
-          <Logo size="lg" />
+          <Link href={space ? `/${space.slug}` : "/"} aria-label="Inicio">
+            {space ? <SpaceLogo space={space} size="lg" /> : <ProductLogo size="lg" />}
+          </Link>
         </div>
         <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-border bg-surface p-6">
           <h1 className="font-display text-3xl font-bold italic">Ingresar</h1>
