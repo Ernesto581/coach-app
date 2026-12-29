@@ -61,6 +61,8 @@ export interface Student {
   workouts: WorkoutLog[];
   /** True when the coach blocks routines for overdue members and this one is overdue. */
   routineLocked?: boolean;
+  /** Archived students keep their data but do not count or use the app. */
+  archived?: boolean;
 }
 
 export interface LoggedExercise {

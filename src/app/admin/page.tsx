@@ -7,6 +7,8 @@ import { Header } from "@/components/Header";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
 import { errorMessage, Notice, SecondaryButton } from "@/components/ui";
+import { tierLabel } from "@/config/product";
+import { STUDENT_LIMITS, studentUsage } from "@/domain/studentLimit";
 import { subscriptionState, type SubscriptionState } from "@/domain/subscription";
 import type { User } from "@/domain/types";
 import { repository } from "@/lib/repository";
@@ -94,7 +96,7 @@ function CoachRow({ row, onChanged }: { row: AdminCoachRow; onChanged: () => voi
             {row.coachName} · {row.email}
           </p>
           <p className="mt-1 text-xs text-muted">
-            Alta {shortDate(row.createdAt)} · {row.students} {row.students === 1 ? "alumna" : "alumnas"} · {row.activeStudents} activas
+            Alta {shortDate(row.createdAt)} · {row.students} {row.students === 1 ? "alumna activa" : "alumnas activas"} · {row.activeStudents} entrenaron
             en 14 días · último entreno {shortDate(row.lastWorkout)}
           </p>
         </div>
@@ -105,6 +107,24 @@ function CoachRow({ row, onChanged }: { row: AdminCoachRow; onChanged: () => voi
       </div>
       {row.subscription && (
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={`Tramo de ${row.displayName}`}
+            value={row.subscription.studentLimit ?? ""}
+            disabled={busy}
+            onChange={(e) => {
+              const limit = e.target.value === "" ? null : Number(e.target.value);
+              run(() => repository.adminSetStudentLimit(row.coachId, limit));
+            }}
+            className={`rounded-lg border bg-background px-3 py-2 text-sm ${
+              studentUsage(row.students, row.subscription.studentLimit) === "ok" ? "border-border" : "border-warning"
+            }`}
+          >
+            {STUDENT_LIMITS.map((limit) => (
+              <option key={limit ?? "unlimited"} value={limit ?? ""}>
+                {tierLabel(limit)}
+              </option>
+            ))}
+          </select>
           <SecondaryButton disabled={busy} onClick={() => run(() => repository.adminRecordPayment(row.coachId, 1))}>
             Registrar pago (1 mes)
           </SecondaryButton>
@@ -149,7 +169,7 @@ function Overview({ rows, onChanged }: { rows: AdminCoachRow[]; onChanged: () =>
         <Stat label="Pago vencido" value={count("expired")} tone="text-danger" />
       </div>
       <p className="mt-3 text-sm text-muted">
-        {rows.reduce((n, r) => n + r.students, 0)} alumnas en total. Primero aparecen los que necesitan seguimiento.
+        {rows.reduce((n, r) => n + r.students, 0)} alumnas activas en total. Primero aparecen los que necesitan seguimiento.
       </p>
       {sorted.length === 0 ? (
         <p className="mt-6 text-muted">Todavía no hay entrenadores registrados.</p>

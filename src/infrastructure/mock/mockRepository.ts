@@ -1,5 +1,6 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
 import { adherence } from "@/domain/adherence";
+import { maxStudents } from "@/domain/studentLimit";
 import { subscriptionState } from "@/domain/subscription";
 import { membershipStatus } from "@/domain/membership";
 import type { CoachSettings, Student } from "@/domain/types";
@@ -55,7 +56,11 @@ export const mockRepository: CoachRepository = {
       whatsapp: "",
       accentColor: "#f8dd1b",
     });
-    subscriptions[id] = { status: "trialing", trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString() };
+    subscriptions[id] = {
+      status: "trialing",
+      trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+      studentLimit: 25,
+    };
     writeSession(id);
     return { needsEmailConfirmation: false };
   },
@@ -114,8 +119,8 @@ export const mockRepository: CoachRepository = {
     const s = students.find((x) => x.userId === id);
     if (!s) return null;
     const locked =
-      settings.blockRoutineWhenOverdue && !!s.membershipDueDate && membershipStatus(s.membershipDueDate) === "overdue";
-    return { ...withPlan(s), routineLocked: locked, routine: locked ? { title: s.routine.title, days: [] } : s.routine };
+      (settings.blockRoutineWhenOverdue && !!s.membershipDueDate && membershipStatus(s.membershipDueDate) === "overdue");
+    return { ...withPlan(s), routineLocked: locked, routine: locked || s.archived ? { title: s.routine.title, days: [] } : s.routine };
   },
   // Mutations only live in memory until the page reloads.
   async savePlan(plan) {
@@ -130,6 +135,7 @@ export const mockRepository: CoachRepository = {
   async createStudent(input) {
     requireLiveCoach();
     if (users.some((u) => u.email === input.email.trim().toLowerCase())) throw new RepositoryError("email_taken");
+    requireRoom();
     const userId = `u-${Date.now()}`;
     users.push({ id: userId, email: input.email.trim().toLowerCase(), role: "student", name: input.fullName });
     const id = `s-${Date.now()}`;
@@ -152,6 +158,13 @@ export const mockRepository: CoachRepository = {
     if (!s) throw new RepositoryError("not_found");
     Object.assign(s, { goal: update.goal, planId: update.planId ?? "", membershipDueDate: update.membershipDueDate ?? "" });
   },
+  async setStudentArchived(studentId, archived) {
+    requireLiveCoach();
+    const s = students.find((x) => x.id === studentId);
+    if (!s) throw new RepositoryError("not_found");
+    if (!archived && s.archived) requireRoom();
+    s.archived = archived;
+  },
   async saveRoutine(studentId, routine) {
     requireLiveCoach();
     const s = students.find((x) => x.id === studentId);
@@ -161,11 +174,13 @@ export const mockRepository: CoachRepository = {
   async logProgress(entry) {
     const s = students.find((x) => x.userId === readSession());
     if (!s) throw new RepositoryError("unauthorized");
+    if (s.archived) throw new RepositoryError("archived");
     s.progress = [...s.progress.filter((p) => p.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date));
   },
   async logWorkout(log) {
     const s = students.find((x) => x.userId === readSession());
     if (!s) throw new RepositoryError("unauthorized");
+    if (s.archived) throw new RepositoryError("archived");
     s.workouts = [log, ...s.workouts.filter((w) => !(w.date === log.date && w.dayLabel === log.dayLabel))].sort((a, b) =>
       b.date.localeCompare(a.date),
     );
@@ -178,7 +193,7 @@ export const mockRepository: CoachRepository = {
     requireAdmin();
     return spaces.map((space) => {
       const coach = users.find((u) => u.id === space.coachId);
-      const owned = space.coachId === DEMO_COACH_ID ? students : [];
+      const owned = space.coachId === DEMO_COACH_ID ? students.filter((s) => !s.archived) : [];
       const dates = owned.flatMap((s) => s.workouts.map((w) => w.date)).sort();
       const recent = owned.filter((s) => adherence(s.workouts).recentSessions > 0).length;
       const sub = subscriptions[space.coachId];
@@ -217,6 +232,12 @@ export const mockRepository: CoachRepository = {
     if (!sub) throw new RepositoryError("save_failed");
     subscriptions[coachId] = { ...sub, status: "canceled" };
   },
+  async adminSetStudentLimit(coachId, limit) {
+    requireAdmin();
+    const sub = subscriptions[coachId];
+    if (!sub) throw new RepositoryError("save_failed");
+    subscriptions[coachId] = { ...sub, studentLimit: limit };
+  },
   async getCoachSettings() {
     return { ...settings };
   },
@@ -232,6 +253,12 @@ function requireLiveCoach() {
   if (!sub) return;
   const kind = subscriptionState(sub).kind;
   if (kind !== "trial" && kind !== "active") throw new RepositoryError("read_only");
+}
+
+/** Mirrors the database trigger that caps active students. */
+function requireRoom() {
+  const max = maxStudents(subscriptions[readSession() ?? ""]?.studentLimit ?? null);
+  if (max !== null && students.filter((s) => !s.archived).length >= max) throw new RepositoryError("student_limit");
 }
 
 function requireAdmin() {

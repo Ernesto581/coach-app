@@ -22,7 +22,7 @@ function StudentHome({ user }: { user: User }) {
           {(student) =>
             student ? (
               <>
-                <LogProgressForm onSaved={() => setVersion((v) => v + 1)} />
+                {!student.archived && <LogProgressForm onSaved={() => setVersion((v) => v + 1)} />}
                 <StudentOverview student={student} mode="student" onChanged={() => setVersion((v) => v + 1)} />
               </>
             ) : (

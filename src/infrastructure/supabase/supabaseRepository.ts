@@ -5,7 +5,7 @@ import { LOGO_MAX_BYTES, LOGO_TYPES, spaceUpdateErrors, type Space } from "@/dom
 import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
 
 const STUDENT_SELECT = `
-  id, profile_id, plan_id, goal, membership_due_date,
+  id, profile_id, plan_id, goal, membership_due_date, archived_at,
   plans ( name ),
   profiles!students_profile_id_fkey ( full_name ),
   routines ( title, routine_days ( position, label, focus, exercises ( position, name, sets, reps, weight_kg, notes ) ) ),
@@ -26,13 +26,15 @@ interface AdminOverviewRow {
   status: string | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
+  student_limit: number | null;
 }
 
 /**
  * Coach writes are refused by RLS when the subscription lapsed: inserts fail with
  * 42501 and updates touch zero rows. Both surface as `read_only`.
  */
-function coachWriteError(error: { code?: string } | null, rows?: unknown[] | null): RepositoryError | null {
+function coachWriteError(error: { code?: string; message?: string } | null, rows?: unknown[] | null): RepositoryError | null {
+  if (error?.message === "student_limit") return new RepositoryError("student_limit");
   if (error) return new RepositoryError(error.code === "42501" ? "read_only" : "save_failed");
   if (rows !== undefined && (!rows || rows.length === 0)) return new RepositoryError("read_only");
   return null;
@@ -78,6 +80,7 @@ interface StudentRow {
   plan_id: string | null;
   goal: string;
   membership_due_date: string | null;
+  archived_at: string | null;
   profiles: { full_name: string } | null;
   plans: { name: string } | null;
   routines: {
@@ -129,6 +132,7 @@ function toStudent(row: StudentRow): Student {
     planId: row.plan_id ?? "",
     planName: row.plans?.name,
     membershipDueDate: row.membership_due_date ?? "",
+    archived: row.archived_at !== null,
     routine: {
       title: routine?.title ?? "Sin rutina asignada",
       days: [...(routine?.routine_days ?? [])].sort(byPosition).map((d) => ({
@@ -335,6 +339,15 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       const failure = coachWriteError(error, data);
       if (failure) throw failure;
     },
+    async setStudentArchived(studentId, archived) {
+      const { data, error } = await client
+        .from("students")
+        .update({ archived_at: archived ? new Date().toISOString() : null })
+        .eq("id", studentId)
+        .select("id");
+      const failure = coachWriteError(error, data);
+      if (failure) throw failure;
+    },
     async saveRoutine(studentId, routine) {
       const { error } = await client.rpc("save_routine", {
         p_student_id: studentId,
@@ -347,6 +360,7 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
     async logProgress(entry) {
       const student = await this.getMyStudent();
       if (!student) throw new RepositoryError("unauthorized");
+      if (student.archived) throw new RepositoryError("archived");
       const { error } = await client.from("progress_entries").upsert(
         { student_id: student.id, recorded_on: entry.date, weight_kg: entry.weightKg, waist_cm: entry.waistCm ?? null },
         { onConflict: "student_id,recorded_on" },
@@ -381,6 +395,7 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
     async logWorkout(log) {
       const student = await this.getMyStudent();
       if (!student) throw new RepositoryError("unauthorized");
+      if (student.archived) throw new RepositoryError("archived");
       if (student.routineLocked) throw new RepositoryError("routine_locked");
       const { error } = await client.from("workout_logs").upsert(
         {
@@ -399,7 +414,7 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
       if (!userId) return null;
       const { data, error } = await client
         .from("subscriptions")
-        .select("status, trial_ends_at, current_period_end")
+        .select("status, trial_ends_at, current_period_end, student_limit")
         .eq("coach_id", userId)
         .maybeSingle();
       if (error) throw error;
@@ -408,6 +423,7 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         status: data.status as SubscriptionStatus,
         trialEndsAt: data.trial_ends_at,
         currentPeriodEnd: data.current_period_end ?? undefined,
+        studentLimit: data.student_limit,
       };
     },
     async adminOverview() {
@@ -429,6 +445,7 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
                 status: r.status as SubscriptionStatus,
                 trialEndsAt: r.trial_ends_at ?? new Date(0).toISOString(),
                 currentPeriodEnd: r.current_period_end ?? undefined,
+                studentLimit: r.student_limit,
               }
             : null,
         }),
@@ -444,6 +461,10 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
     },
     async adminCancelSubscription(coachId) {
       const { error } = await client.rpc("admin_cancel_subscription", { p_coach_id: coachId });
+      if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "save_failed");
+    },
+    async adminSetStudentLimit(coachId, limit) {
+      const { error } = await client.rpc("admin_set_student_limit", { p_coach_id: coachId, p_limit: limit });
       if (error) throw new RepositoryError(error.code === "42501" ? "forbidden" : "save_failed");
     },
     async getCoachSettings() {
