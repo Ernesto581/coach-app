@@ -1,5 +1,6 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
 import { adherence } from "@/domain/adherence";
+import { hasExercise, isValidExerciseName, type BankExercise } from "@/domain/exerciseBank";
 import { CERTIFICATE_MAX_BYTES, CERTIFICATE_TYPES } from "@/domain/health";
 import { maxStudents } from "@/domain/studentLimit";
 import { subscriptionState } from "@/domain/subscription";
@@ -172,6 +173,21 @@ export const mockRepository: CoachRepository = {
     if (!s) throw new RepositoryError("not_found");
     s.routine = routine;
   },
+  async listMyExercises() {
+    return [...myExercises];
+  },
+  async addMyExercise(name, group) {
+    requireLiveCoach();
+    if (!isValidExerciseName(name)) throw new RepositoryError("invalid_exercise");
+    if (hasExercise(myExercises, name)) throw new RepositoryError("exercise_exists");
+    const exercise = { id: `e-${Date.now()}`, name: name.trim(), group };
+    myExercises.push(exercise);
+    return exercise;
+  },
+  async deleteMyExercise(id) {
+    requireLiveCoach();
+    myExercises = myExercises.filter((e) => e.id !== id);
+  },
   async logProgress(entry) {
     const s = students.find((x) => x.userId === readSession());
     if (!s) throw new RepositoryError("unauthorized");
@@ -288,4 +304,5 @@ function requireAdmin() {
   if (users.find((u) => u.id === readSession())?.role !== "admin") throw new RepositoryError("forbidden");
 }
 
+let myExercises: BankExercise[] = [];
 let settings: CoachSettings = { blockRoutineWhenOverdue: false };

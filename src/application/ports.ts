@@ -1,3 +1,4 @@
+import type { BankExercise, MuscleGroup } from "@/domain/exerciseBank";
 import type { HealthRecordInput, StudentHealth } from "@/domain/health";
 import type { Space, SpaceUpdate } from "@/domain/space";
 import type { Subscription } from "@/domain/subscription";
@@ -98,6 +99,12 @@ export interface CoachRepository {
   /** Restoring a student fails with `student_limit` when the tier is full. */
   setStudentArchived(studentId: string, archived: boolean): Promise<void>;
   saveRoutine(studentId: string, routine: Routine): Promise<void>;
+
+  /** Exercises the signed-in coach added to their bank. */
+  listMyExercises(): Promise<BankExercise[]>;
+  addMyExercise(name: string, group: MuscleGroup): Promise<BankExercise>;
+  /** Routines that already use the exercise keep it. */
+  deleteMyExercise(id: string): Promise<void>;
 
   /** Student record of the signed-in student. */
   getMyStudent(): Promise<Student | null>;

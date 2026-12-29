@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RepositoryError, type AdminCoachRow, type CoachRepository } from "@/application/ports";
+import { isValidExerciseName } from "@/domain/exerciseBank";
 import { CERTIFICATE_MAX_BYTES, CERTIFICATE_TYPES } from "@/domain/health";
 import type { SubscriptionStatus } from "@/domain/subscription";
 import { LOGO_MAX_BYTES, LOGO_TYPES, spaceUpdateErrors, type Space } from "@/domain/space";
@@ -364,6 +365,30 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         p_days: routine.days,
       });
       const failure = coachWriteError(error);
+      if (failure) throw failure;
+    },
+    async listMyExercises() {
+      const { data, error } = await client.from("coach_exercises").select("id, name, muscle_group").order("name");
+      if (error) throw new RepositoryError("load_failed");
+      return data.map((e) => ({ id: e.id, name: e.name, group: e.muscle_group }));
+    },
+    async addMyExercise(name, group) {
+      const userId = await sessionUserId();
+      if (!userId) throw new RepositoryError("unauthorized");
+      if (!isValidExerciseName(name)) throw new RepositoryError("invalid_exercise");
+      const { data, error } = await client
+        .from("coach_exercises")
+        .insert({ coach_id: userId, name: name.trim(), muscle_group: group })
+        .select("id, name, muscle_group")
+        .single();
+      if (error?.code === "23505") throw new RepositoryError("exercise_exists");
+      const failure = coachWriteError(error);
+      if (failure || !data) throw failure ?? new RepositoryError("save_failed");
+      return { id: data.id, name: data.name, group: data.muscle_group };
+    },
+    async deleteMyExercise(id) {
+      const { data, error } = await client.from("coach_exercises").delete().eq("id", id).select("id");
+      const failure = coachWriteError(error, data);
       if (failure) throw failure;
     },
     async logProgress(entry) {

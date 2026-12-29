@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState, type FormEvent } from "react";
+import { ExercisePicker } from "@/components/ExercisePicker";
 import { Header } from "@/components/Header";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
@@ -70,6 +71,8 @@ function RoutineEditor({ student }: { student: Student }) {
   const [days, setDays] = useState<DayDraft[]>(hasRoutine ? student.routine.days.map(toDraft) : [emptyDay(1)]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  /** Day the exercise bank is open for. */
+  const [pickerDay, setPickerDay] = useState<number | null>(null);
 
   const updateDay = (i: number, patch: Partial<DayDraft>) => setDays((ds) => ds.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const updateExercise = (di: number, ei: number, patch: Partial<ExerciseDraft>) =>
@@ -88,6 +91,17 @@ function RoutineEditor({ student }: { student: Student }) {
       }),
     );
 
+  /** Fills the first empty row of the day, or adds a new one. */
+  const addFromBank = (di: number, name: string) =>
+    setDays((ds) =>
+      ds.map((d, j) => {
+        if (j !== di) return d;
+        const empty = d.exercises.findIndex((e) => !e.name.trim());
+        if (empty === -1) return { ...d, exercises: [...d.exercises, { ...emptyExercise(), name }] };
+        return { ...d, exercises: d.exercises.map((e, k) => (k === empty ? { ...e, name } : e)) };
+      }),
+    );
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -102,104 +116,114 @@ function RoutineEditor({ student }: { student: Student }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <label className="block">
-        <span className="text-sm text-muted">Nombre de la rutina</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Ej: Fuerza — 3 días" className={inputClass} />
-      </label>
+    <>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <label className="block">
+          <span className="text-sm text-muted">Nombre de la rutina</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Ej: Fuerza — 3 días" className={inputClass} />
+        </label>
 
-      {days.map((day, di) => (
-        <section key={di} className="rounded-2xl border border-border bg-surface p-4">
-          <div className="mb-3 grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
-            <input value={day.label} onChange={(e) => updateDay(di, { label: e.target.value })} aria-label="Nombre del día" className={inputClass} />
-            <input
-              value={day.focus}
-              onChange={(e) => updateDay(di, { focus: e.target.value })}
-              placeholder="Enfoque (ej: tren inferior)"
-              aria-label="Enfoque del día"
-              className={inputClass}
-            />
-            <SecondaryButton className="mt-1 text-danger" onClick={() => setDays((ds) => ds.filter((_, j) => j !== di))} disabled={days.length === 1}>
-              Quitar día
-            </SecondaryButton>
-          </div>
+        {days.map((day, di) => (
+          <section key={di} className="rounded-2xl border border-border bg-surface p-4">
+            <div className="mb-3 grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
+              <input value={day.label} onChange={(e) => updateDay(di, { label: e.target.value })} aria-label="Nombre del día" className={inputClass} />
+              <input
+                value={day.focus}
+                onChange={(e) => updateDay(di, { focus: e.target.value })}
+                placeholder="Enfoque (ej: tren inferior)"
+                aria-label="Enfoque del día"
+                className={inputClass}
+              />
+              <SecondaryButton className="mt-1 text-danger" onClick={() => setDays((ds) => ds.filter((_, j) => j !== di))} disabled={days.length === 1}>
+                Quitar día
+              </SecondaryButton>
+            </div>
 
-          <div className="space-y-3">
-            {day.exercises.map((ex, ei) => (
-              <div key={ei} className="grid grid-cols-6 gap-2 rounded-xl bg-background/60 p-3 sm:grid-cols-[1fr_4rem_6rem_5rem_1fr_auto]">
-                <input
-                  value={ex.name}
-                  onChange={(e) => updateExercise(di, ei, { name: e.target.value })}
-                  placeholder="Ejercicio"
-                  aria-label="Ejercicio"
-                  className={`${inputClass} col-span-6 sm:col-span-1`}
-                />
-                <input
-                  value={ex.sets}
-                  onChange={(e) => updateExercise(di, ei, { sets: e.target.value })}
-                  inputMode="numeric"
-                  aria-label="Series"
-                  title="Series"
-                  className={`${inputClass} col-span-2 sm:col-span-1`}
-                />
-                <input
-                  value={ex.reps}
-                  onChange={(e) => updateExercise(di, ei, { reps: e.target.value })}
-                  placeholder="Reps"
-                  aria-label="Repeticiones"
-                  className={`${inputClass} col-span-2 sm:col-span-1`}
-                />
-                <input
-                  value={ex.weightKg}
-                  onChange={(e) => updateExercise(di, ei, { weightKg: e.target.value })}
-                  inputMode="decimal"
-                  placeholder="kg"
-                  aria-label="Peso en kg"
-                  className={`${inputClass} col-span-2 sm:col-span-1`}
-                />
-                <input
-                  value={ex.notes}
-                  onChange={(e) => updateExercise(di, ei, { notes: e.target.value })}
-                  placeholder="Notas"
-                  aria-label="Notas"
-                  className={`${inputClass} col-span-6 sm:col-span-1`}
-                />
-                <div className="col-span-6 mt-1 flex gap-1 sm:col-span-1">
-                  <SecondaryButton onClick={() => moveExercise(di, ei, -1)} aria-label="Subir ejercicio">
-                    ↑
-                  </SecondaryButton>
-                  <SecondaryButton onClick={() => moveExercise(di, ei, 1)} aria-label="Bajar ejercicio">
-                    ↓
-                  </SecondaryButton>
-                  <SecondaryButton
-                    onClick={() => updateDay(di, { exercises: day.exercises.filter((_, k) => k !== ei) })}
-                    aria-label="Quitar ejercicio"
-                    className="text-danger"
-                  >
-                    ✕
-                  </SecondaryButton>
+            <div className="space-y-3">
+              {day.exercises.map((ex, ei) => (
+                <div key={ei} className="grid grid-cols-6 gap-2 rounded-xl bg-background/60 p-3 sm:grid-cols-[1fr_4rem_6rem_5rem_1fr_auto]">
+                  <input
+                    value={ex.name}
+                    onChange={(e) => updateExercise(di, ei, { name: e.target.value })}
+                    placeholder="Ejercicio"
+                    aria-label="Ejercicio"
+                    className={`${inputClass} col-span-6 sm:col-span-1`}
+                  />
+                  <input
+                    value={ex.sets}
+                    onChange={(e) => updateExercise(di, ei, { sets: e.target.value })}
+                    inputMode="numeric"
+                    aria-label="Series"
+                    title="Series"
+                    className={`${inputClass} col-span-2 sm:col-span-1`}
+                  />
+                  <input
+                    value={ex.reps}
+                    onChange={(e) => updateExercise(di, ei, { reps: e.target.value })}
+                    placeholder="Reps"
+                    aria-label="Repeticiones"
+                    className={`${inputClass} col-span-2 sm:col-span-1`}
+                  />
+                  <input
+                    value={ex.weightKg}
+                    onChange={(e) => updateExercise(di, ei, { weightKg: e.target.value })}
+                    inputMode="decimal"
+                    placeholder="kg"
+                    aria-label="Peso en kg"
+                    className={`${inputClass} col-span-2 sm:col-span-1`}
+                  />
+                  <input
+                    value={ex.notes}
+                    onChange={(e) => updateExercise(di, ei, { notes: e.target.value })}
+                    placeholder="Notas"
+                    aria-label="Notas"
+                    className={`${inputClass} col-span-6 sm:col-span-1`}
+                  />
+                  <div className="col-span-6 mt-1 flex gap-1 sm:col-span-1">
+                    <SecondaryButton onClick={() => moveExercise(di, ei, -1)} aria-label="Subir ejercicio">
+                      ↑
+                    </SecondaryButton>
+                    <SecondaryButton onClick={() => moveExercise(di, ei, 1)} aria-label="Bajar ejercicio">
+                      ↓
+                    </SecondaryButton>
+                    <SecondaryButton
+                      onClick={() => updateDay(di, { exercises: day.exercises.filter((_, k) => k !== ei) })}
+                      aria-label="Quitar ejercicio"
+                      className="text-danger"
+                    >
+                      ✕
+                    </SecondaryButton>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-          <SecondaryButton className="mt-3" onClick={() => updateDay(di, { exercises: [...day.exercises, emptyExercise()] })}>
-            + Ejercicio
-          </SecondaryButton>
-        </section>
-      ))}
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <SecondaryButton onClick={() => setPickerDay(di)}>+ Del banco</SecondaryButton>
+              <SecondaryButton onClick={() => updateDay(di, { exercises: [...day.exercises, emptyExercise()] })}>+ Fila vacía</SecondaryButton>
+            </div>
+          </section>
+        ))}
 
-      <SecondaryButton onClick={() => setDays((ds) => [...ds, emptyDay(ds.length + 1)])}>+ Agregar día</SecondaryButton>
+        <SecondaryButton onClick={() => setDays((ds) => [...ds, emptyDay(ds.length + 1)])}>+ Agregar día</SecondaryButton>
 
-      <div className="sticky bottom-0 flex items-center gap-4 border-t border-border bg-background/95 py-4 backdrop-blur">
-        <PrimaryButton type="submit" disabled={saving}>
-          {saving ? "Guardando…" : "Guardar rutina"}
-        </PrimaryButton>
-        <Link href={`/coach/students/${student.id}`} className="text-sm text-muted hover:text-foreground">
-          Cancelar
-        </Link>
-        {error && <Notice kind="error">{error}</Notice>}
-      </div>
-    </form>
+        <div className="sticky bottom-0 flex items-center gap-4 border-t border-border bg-background/95 py-4 backdrop-blur">
+          <PrimaryButton type="submit" disabled={saving}>
+            {saving ? "Guardando…" : "Guardar rutina"}
+          </PrimaryButton>
+          <Link href={`/coach/students/${student.id}`} className="text-sm text-muted hover:text-foreground">
+            Cancelar
+          </Link>
+          {error && <Notice kind="error">{error}</Notice>}
+        </div>
+      </form>
+      {pickerDay !== null && (
+        <ExercisePicker
+          dayLabel={days[pickerDay].label}
+          onPick={(name) => addFromBank(pickerDay, name)}
+          onClose={() => setPickerDay(null)}
+        />
+      )}
+    </>
   );
 }
 

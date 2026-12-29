@@ -11,6 +11,10 @@ Clickable prototype of a web app (installable on phones, no app store) for a per
 - Students log their weight and waist, and mark each routine session as done with the weights they used.
 - Adherence: the coach panel shows who is on track, needs attention (5+ days without training) or is at risk (10+ days), sorted by who needs a message first.
 - Optional setting: pause a student's routine while her membership is overdue (enforced in the database).
+- Student tiers: trainers pay by active students (10, 25, 50 or unlimited, plus a 10% margin). A database trigger refuses to add or restore students beyond that. Archived students keep their history, do not count, and cannot see their routine or log.
+- Health record: the student answers a readiness questionnaire and uploads a medical certificate (private bucket `medical`, opened through 60-second links). Only the student and their coach can read it, not the platform admin.
+- Exercise bank in the routine editor: built-in exercises (`src/domain/exerciseBank.ts`) plus the trainer's own.
+- Landing prices: set `priceTiers` in `src/config/product.ts`; `null` shows "A consultar".
 
 ## Run it
 
@@ -39,7 +43,7 @@ src/
   application/     CoachRepository port
   infrastructure/  Supabase adapter and offline mock adapter
   lib/             Repository wiring, session and query hooks
-  config/brand.ts  Trainer name, logo initials, WhatsApp number
+  config/product.ts  Product name, trial length, price tiers, sales WhatsApp
   components/      UI pieces
   app/             Routes (Next.js App Router)
 ```
@@ -53,11 +57,11 @@ Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the
 ## Not done yet
 
 - Public sign-ups should be disabled in the Supabase dashboard (Authentication > Sign In / Providers) so only the coach adds accounts.
-- The WhatsApp number in `src/config/brand.ts` is a placeholder.
+- `salesWhatsapp` and the tier prices in `src/config/product.ts` are not set.
 
 ## Platform admin
 
-`/admin` lists every trainer with students, recent activity and subscription state, and lets the owner record manual payments, extend trials or cancel. To make an account an admin, create the user in Supabase (Authentication → Users → Add user), then run in the SQL editor:
+`/admin` lists every trainer with students, recent activity and subscription state, and lets the owner record manual payments, extend trials, change the student tier or cancel. To make an account an admin, create the user in Supabase (Authentication → Users → Add user), then run in the SQL editor:
 
 ```sql
 insert into public.profiles (id, role, full_name)
