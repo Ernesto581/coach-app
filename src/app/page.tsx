@@ -8,6 +8,8 @@ const features = [
   { title: "Progreso", text: "Peso, medidas y un gráfico que muestra cómo avanza." },
   { title: "Sesiones", text: "Cada alumna marca lo que entrenó y con qué peso." },
   { title: "Adherencia", text: "Sabé quién está al día y a quién escribirle antes de que abandone." },
+  { title: "Ficha de salud", text: "Cuestionario previo, lesiones y apto médico de cada alumna, solo para vos y ella." },
+  { title: "Banco de ejercicios", text: "Ejercicios listos para usar y los tuyos, para armar rutinas en minutos." },
   { title: "Cuotas", text: "Vencimientos a la vista y la opción de pausar la rutina si no pagó." },
 ];
 

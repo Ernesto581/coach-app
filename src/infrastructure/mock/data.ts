@@ -1,4 +1,5 @@
 import type { Subscription } from "@/domain/subscription";
+import type { StudentHealth } from "@/domain/health";
 import type { Space } from "@/domain/space";
 import type { Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
 
@@ -170,3 +171,18 @@ export const students: Student[] = [
     workouts: workouts([15, 20], "Día 1"),
   },
 ];
+
+/** Demo health data per student id. */
+export const health: Record<string, StudentHealth> = {
+  "s-martina": {
+    record: {
+      answers: { heart: false, chest_effort: false, chest_rest: false, dizziness: false, bones: true, pressure: false, other: false },
+      conditions: "Molestia en la rodilla derecha al bajar escaleras",
+      medication: "",
+      emergencyName: "Laura (hermana)",
+      emergencyPhone: "",
+      updatedAt: new Date().toISOString(),
+    },
+    certificate: null,
+  },
+};

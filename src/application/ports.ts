@@ -1,3 +1,4 @@
+import type { HealthRecordInput, StudentHealth } from "@/domain/health";
 import type { Space, SpaceUpdate } from "@/domain/space";
 import type { Subscription } from "@/domain/subscription";
 import type { CoachSettings, Plan, ProgressEntry, Routine, Student, User, WorkoutLog } from "@/domain/types";
@@ -104,6 +105,15 @@ export interface CoachRepository {
   logProgress(entry: ProgressEntry): Promise<void>;
   /** Signed-in student logs (or corrects) a completed session. */
   logWorkout(log: WorkoutLog): Promise<void>;
+
+  /** Health data; readable by the student and their coach only. */
+  getStudentHealth(studentId: string): Promise<StudentHealth>;
+  /** Signed-in student saves their questionnaire. Calling it records their consent. */
+  saveMyHealthRecord(input: HealthRecordInput): Promise<void>;
+  /** Signed-in student uploads a certificate (PDF, PNG, JPG or WebP, max 5 MB), replacing the previous one. */
+  uploadMyCertificate(file: File, issuedOn: string): Promise<void>;
+  /** Short-lived link to a certificate file. */
+  getCertificateUrl(filePath: string): Promise<string>;
 
   /** Subscription of the signed-in coach; null for anyone else. */
   getMySubscription(): Promise<Subscription | null>;
