@@ -82,7 +82,12 @@ export function StudentOverview({
       </Card>
 
       <Card title={student.routine.title} className="lg:col-span-2">
-        {student.routineLocked ? (
+        {student.archived && mode === "student" ? (
+          <div className="rounded-xl border border-border bg-surface-2 p-4 text-sm">
+            <p className="font-semibold">Tu cuenta está pausada</p>
+            <p className="mt-1 text-muted">Tu historial sigue guardado. Hablá con tu entrenador para volver a entrenar.</p>
+          </div>
+        ) : student.routineLocked ? (
           <div className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm">
             <p className="font-semibold text-danger">Tu rutina está pausada</p>
             <p className="mt-1 text-muted">La cuota está vencida. Cuando la renueves con tu entrenador, vuelve a aparecer acá.</p>

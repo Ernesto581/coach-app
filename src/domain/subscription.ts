@@ -6,6 +6,8 @@ export interface Subscription {
   trialEndsAt: string;
   /** ISO timestamp of the end of the paid period, when known. */
   currentPeriodEnd?: string;
+  /** Active students included in the tier; `null` = unlimited. */
+  studentLimit: number | null;
 }
 
 export type SubscriptionState =
@@ -22,7 +24,7 @@ function daysUntil(iso: string, now: Date): number {
   return Math.ceil((new Date(iso).getTime() - now.getTime()) / DAY_MS);
 }
 
-export function subscriptionState(sub: Subscription, now: Date = new Date()): SubscriptionState {
+export function subscriptionState(sub: Omit<Subscription, "studentLimit">, now: Date = new Date()): SubscriptionState {
   switch (sub.status) {
     case "canceled":
       return { kind: "canceled" };

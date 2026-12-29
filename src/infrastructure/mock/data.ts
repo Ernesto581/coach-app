@@ -43,7 +43,7 @@ export const spaces: Space[] = [
 
 /** Demo subscription per coach id. */
 export const subscriptions: Record<string, Subscription> = {
-  [DEMO_COACH_ID]: { status: "trialing", trialEndsAt: new Date(Date.now() + 9 * 86_400_000).toISOString() },
+  [DEMO_COACH_ID]: { status: "trialing", trialEndsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(), studentLimit: 25 },
 };
 
 export const users: User[] = [

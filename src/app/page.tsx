@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
-import { product } from "@/config/product";
+import { formatArs, priceTiers, product, tierLabel } from "@/config/product";
 
 const features = [
   { title: "Tu marca", text: "Tu logo, tus colores y tu propia página con planes y precios." },
@@ -45,6 +45,40 @@ export default function ProductPage() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section id="precios" className="pb-20">
+          <h2 className="font-display text-4xl font-bold italic">Pagás según cuántas alumnas tenés</h2>
+          <p className="mt-3 max-w-2xl text-muted">
+            Todos los tramos incluyen todo. Solo cuentan las alumnas activas: las archivadas no pagan y conservan su
+            historial.
+          </p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {priceTiers.map((t) => (
+              <article
+                key={tierLabel(t.limit)}
+                className={`flex flex-col rounded-2xl border bg-surface p-6 ${t.highlighted ? "border-accent" : "border-border"}`}
+              >
+                <h3 className="font-semibold">{tierLabel(t.limit)}</h3>
+                <p className="mb-6 mt-3 font-display text-3xl font-bold italic">
+                  {t.monthlyPrice === null ? "A consultar" : formatArs(t.monthlyPrice)}
+                  {t.monthlyPrice !== null && <span className="font-sans text-sm font-normal not-italic text-muted"> /mes</span>}
+                </p>
+                <Link
+                  href="/signup"
+                  className={`mt-auto rounded-lg px-4 py-2.5 text-center text-sm font-semibold ${
+                    t.highlighted ? "bg-accent text-accent-ink" : "border border-border hover:bg-surface-2"
+                  }`}
+                >
+                  Probar gratis
+                </Link>
+              </article>
+            ))}
+          </div>
+          <p className="mt-6 max-w-2xl text-sm text-muted">
+            Cada tramo tiene un margen del 10 %: con 28 alumnas seguís en el de 25. Si llegás al tope no perdés nada, solo
+            no podés sumar más hasta cambiar de tramo.
+          </p>
         </section>
       </main>
       <footer className="border-t border-border py-8 text-center text-sm text-muted">

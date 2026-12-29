@@ -8,8 +8,12 @@ import { MembershipBadge } from "@/components/MembershipBadge";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
 import { errorMessage, Notice } from "@/components/ui";
+import { product } from "@/config/product";
 import { adherence, type AdherenceStatus } from "@/domain/adherence";
+import { maxStudents, studentUsage } from "@/domain/studentLimit";
+import type { Subscription } from "@/domain/subscription";
 import { membershipStatus } from "@/domain/membership";
+import { whatsappLink } from "@/domain/space";
 import type { CoachSettings, Student, User } from "@/domain/types";
 import { repository } from "@/lib/repository";
 import { useQuery } from "@/lib/session";
@@ -23,6 +27,65 @@ function Stat({ label, value, tone = "" }: { label: string; value: number; tone?
       <p className="text-xs text-muted sm:text-sm">{label}</p>
       <p className={`mt-1 text-3xl font-semibold ${tone}`}>{value}</p>
     </div>
+  );
+}
+
+/** How much of the paid tier is in use. Hidden when unlimited. */
+function UsageCard({ active, subscription }: { active: number; subscription: Subscription | null }) {
+  const limit = subscription?.studentLimit ?? null;
+  if (limit === null) return null;
+  const usage = studentUsage(active, limit);
+  const contact = whatsappLink(product.salesWhatsapp, `Hola! Quiero cambiar de tramo en ${product.name}.`);
+  const text = {
+    ok: "Las archivadas no cuentan.",
+    margin: `Estás usando el margen: podés llegar a ${maxStudents(limit)}.`,
+    full: "Llegaste al máximo. No perdés nada, pero para sumar otra alumna archivá alguna o cambiá de tramo.",
+  }[usage];
+  return (
+    <section className={`mt-6 rounded-2xl border bg-surface p-4 ${usage === "ok" ? "border-border" : "border-warning"}`}>
+      <p className="text-sm font-medium">
+        Usás {active} de {limit} alumnas
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Alumnas activas de tu tramo"
+        aria-valuenow={Math.min(active, limit)}
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+      >
+        <div
+          className={`h-full ${usage === "ok" ? "bg-accent" : "bg-warning"}`}
+          style={{ width: `${Math.min(100, (active / limit) * 100)}%` }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        {text}{" "}
+        {usage !== "ok" && contact && (
+          <a href={contact} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+            Cambiar de tramo
+          </a>
+        )}
+      </p>
+    </section>
+  );
+}
+
+function ArchivedList({ students }: { students: Student[] }) {
+  if (students.length === 0) return null;
+  return (
+    <details className="mt-6 rounded-2xl border border-border bg-surface p-4">
+      <summary className="cursor-pointer text-sm font-medium">Archivadas ({students.length})</summary>
+      <ul className="mt-3 divide-y divide-border">
+        {students.map((s) => (
+          <li key={s.id}>
+            <Link href={`/coach/students/${s.id}`} className="block py-2 text-sm text-muted hover:text-foreground">
+              {s.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -123,8 +186,12 @@ function SettingsCard({ initial }: { initial: CoachSettings }) {
 
 function CoachHome({ user }: { user: User }) {
   const state = useQuery(async () => {
-    const [students, settings] = await Promise.all([repository.listStudents(), repository.getCoachSettings()]);
-    return { students, settings };
+    const [students, settings, subscription] = await Promise.all([
+      repository.listStudents(),
+      repository.getCoachSettings(),
+      repository.getMySubscription(),
+    ]);
+    return { active: students.filter((s) => !s.archived), archived: students.filter((s) => s.archived), settings, subscription };
   }, user.id);
   return (
     <>
@@ -145,9 +212,11 @@ function CoachHome({ user }: { user: User }) {
           </div>
         </div>
         <QueryView state={state}>
-          {({ students, settings }) => (
+          {({ active, archived, settings, subscription }) => (
             <>
-              <StudentsList students={students} />
+              <UsageCard active={active.length} subscription={subscription} />
+              <StudentsList students={active} />
+              <ArchivedList students={archived} />
               <SettingsCard initial={settings} />
             </>
           )}

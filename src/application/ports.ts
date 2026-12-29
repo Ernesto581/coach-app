@@ -54,8 +54,9 @@ export interface AdminCoachRow {
   coachName: string;
   email: string;
   createdAt: string;
+  /** Active (not archived) students. */
   students: number;
-  /** Students who logged a workout in the last 14 days. */
+  /** Active students who logged a workout in the last 14 days. */
   activeStudents: number;
   lastWorkout?: string;
   subscription: Subscription | null;
@@ -88,11 +89,13 @@ export interface CoachRepository {
   listMyPlans(): Promise<Plan[]>;
   savePlan(plan: PlanInput): Promise<void>;
 
-  /** Students of the signed-in coach. */
+  /** Students of the signed-in coach, archived included. */
   listStudents(): Promise<Student[]>;
   getStudent(studentId: string): Promise<Student | null>;
   createStudent(input: NewStudentInput): Promise<string>;
   updateStudent(studentId: string, update: StudentUpdate): Promise<void>;
+  /** Restoring a student fails with `student_limit` when the tier is full. */
+  setStudentArchived(studentId: string, archived: boolean): Promise<void>;
   saveRoutine(studentId: string, routine: Routine): Promise<void>;
 
   /** Student record of the signed-in student. */
@@ -111,6 +114,8 @@ export interface CoachRepository {
   /** Records a manual payment for whole months and activates the subscription. */
   adminRecordPayment(coachId: string, months: number): Promise<void>;
   adminCancelSubscription(coachId: string): Promise<void>;
+  /** Changes the active-student tier; `null` = unlimited. */
+  adminSetStudentLimit(coachId: string, limit: number | null): Promise<void>;
 
   getCoachSettings(): Promise<CoachSettings>;
   saveCoachSettings(settings: CoachSettings): Promise<void>;

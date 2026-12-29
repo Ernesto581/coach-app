@@ -93,6 +93,8 @@ Deno.serve(async (req) => {
 
   if (studentError || !student) {
     await admin.auth.admin.deleteUser(userId);
+    // Raised by the students_enforce_limit trigger when the coach's tier is full.
+    if (studentError?.message === "student_limit") return json(409, { error: "student_limit" });
     return json(500, { error: "create_failed" });
   }
 
