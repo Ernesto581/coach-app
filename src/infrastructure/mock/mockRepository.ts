@@ -1,10 +1,11 @@
 import { RepositoryError, type CoachRepository } from "@/application/ports";
 import { adherence } from "@/domain/adherence";
+import { CERTIFICATE_MAX_BYTES, CERTIFICATE_TYPES } from "@/domain/health";
 import { maxStudents } from "@/domain/studentLimit";
 import { subscriptionState } from "@/domain/subscription";
 import { membershipStatus } from "@/domain/membership";
 import type { CoachSettings, Student } from "@/domain/types";
-import { DEMO_COACH_ID, DEMO_PASSWORD, plans, spaces, students, subscriptions, users } from "./data";
+import { DEMO_COACH_ID, DEMO_PASSWORD, health, plans, spaces, students, subscriptions, users } from "./data";
 
 /** Offline demo adapter. Session kept in localStorage; NOT secure. */
 const KEY = "coach-app:mock-session";
@@ -185,6 +186,22 @@ export const mockRepository: CoachRepository = {
       b.date.localeCompare(a.date),
     );
   },
+  async getStudentHealth(studentId) {
+    return { ...(health[studentId] ?? { record: null, certificate: null }) };
+  },
+  async saveMyHealthRecord(input) {
+    const id = myStudentId();
+    health[id] = { certificate: health[id]?.certificate ?? null, record: { ...input, updatedAt: new Date().toISOString() } };
+  },
+  async uploadMyCertificate(file, issuedOn) {
+    const id = myStudentId();
+    if (!CERTIFICATE_TYPES[file.type] || file.size > CERTIFICATE_MAX_BYTES) throw new RepositoryError("invalid_certificate");
+    // Demo only: the file stays in memory for this tab.
+    health[id] = { record: health[id]?.record ?? null, certificate: { issuedOn, filePath: URL.createObjectURL(file) } };
+  },
+  async getCertificateUrl(filePath) {
+    return filePath;
+  },
   async getMySubscription() {
     const sub = subscriptions[readSession() ?? ""];
     return sub ? { ...sub } : null;
@@ -246,6 +263,12 @@ export const mockRepository: CoachRepository = {
     settings = { ...next };
   },
 };
+
+function myStudentId(): string {
+  const s = students.find((x) => x.userId === readSession());
+  if (!s) throw new RepositoryError("unauthorized");
+  return s.id;
+}
 
 /** Mirrors the database lock: a coach with a lapsed subscription is read-only. */
 function requireLiveCoach() {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Header } from "@/components/Header";
+import { HealthCard } from "@/components/HealthCard";
 import { LogProgressForm } from "@/components/LogProgressForm";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
@@ -24,6 +25,7 @@ function StudentHome({ user }: { user: User }) {
               <>
                 {!student.archived && <LogProgressForm onSaved={() => setVersion((v) => v + 1)} />}
                 <StudentOverview student={student} mode="student" onChanged={() => setVersion((v) => v + 1)} />
+                <HealthCard studentId={student.id} mode="student" />
               </>
             ) : (
               <p className="text-muted">Tu entrenador todavía no cargó tu plan.</p>

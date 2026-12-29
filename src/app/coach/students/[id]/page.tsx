@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { Header } from "@/components/Header";
+import { HealthCard } from "@/components/HealthCard";
 import { QueryView } from "@/components/QueryView";
 import { RequireRole } from "@/components/RequireRole";
 import { StudentOverview } from "@/components/StudentOverview";
@@ -81,6 +82,7 @@ function StudentDetail({ user, id }: { user: User; id: string }) {
                   <StudentSettings key={version} student={student} plans={plans} onSaved={() => setVersion((v) => v + 1)} />
                 </div>
                 <StudentOverview student={student} />
+                <HealthCard studentId={student.id} mode="coach" />
               </>
             ) : (
               <p className="mt-6 text-muted">No encontramos esa alumna.</p>

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { RepositoryError, type AdminCoachRow, type CoachRepository } from "@/application/ports";
+import { CERTIFICATE_MAX_BYTES, CERTIFICATE_TYPES } from "@/domain/health";
 import type { SubscriptionStatus } from "@/domain/subscription";
 import { LOGO_MAX_BYTES, LOGO_TYPES, spaceUpdateErrors, type Space } from "@/domain/space";
 import type { Plan, Role, Student, User, WorkoutLog } from "@/domain/types";
@@ -175,6 +176,14 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
   async function sessionUserId(): Promise<string | null> {
     const { data } = await client.auth.getSession();
     return data.session?.user.id ?? null;
+  }
+
+  async function myStudentId(): Promise<string> {
+    const userId = await sessionUserId();
+    if (!userId) throw new RepositoryError("unauthorized");
+    const { data, error } = await client.from("students").select("id").eq("profile_id", userId).maybeSingle();
+    if (error || !data) throw new RepositoryError("unauthorized");
+    return data.id;
   }
 
   async function profileFor(userId: string, email: string): Promise<User | null> {
@@ -408,6 +417,72 @@ export function createSupabaseRepository(url: string, key: string): CoachReposit
         { onConflict: "student_id,performed_on,day_label" },
       );
       if (error) throw new RepositoryError("save_failed");
+    },
+    async getStudentHealth(studentId) {
+      const [record, certificate] = await Promise.all([
+        client
+          .from("health_records")
+          .select("answers, conditions, medication, emergency_name, emergency_phone, updated_at")
+          .eq("student_id", studentId)
+          .maybeSingle(),
+        client.from("medical_certificates").select("file_path, issued_on").eq("student_id", studentId).maybeSingle(),
+      ]);
+      if (record.error || certificate.error) throw new RepositoryError("load_failed");
+      const r = record.data;
+      const c = certificate.data;
+      return {
+        record: r && {
+          answers: r.answers,
+          conditions: r.conditions,
+          medication: r.medication,
+          emergencyName: r.emergency_name,
+          emergencyPhone: r.emergency_phone,
+          updatedAt: r.updated_at,
+        },
+        certificate: c && { filePath: c.file_path, issuedOn: c.issued_on },
+      };
+    },
+    async saveMyHealthRecord(input) {
+      const now = new Date().toISOString();
+      const { error } = await client.from("health_records").upsert({
+        student_id: await myStudentId(),
+        answers: input.answers,
+        conditions: input.conditions.trim(),
+        medication: input.medication.trim(),
+        emergency_name: input.emergencyName.trim(),
+        emergency_phone: input.emergencyPhone.trim(),
+        consented_at: now,
+        updated_at: now,
+      });
+      if (error) throw new RepositoryError("save_failed");
+    },
+    async uploadMyCertificate(file, issuedOn) {
+      const ext = CERTIFICATE_TYPES[file.type];
+      if (!ext || file.size > CERTIFICATE_MAX_BYTES) throw new RepositoryError("invalid_certificate");
+      const studentId = await myStudentId();
+      const bucket = client.storage.from("medical");
+      const { data: previous } = await client
+        .from("medical_certificates")
+        .select("file_path")
+        .eq("student_id", studentId)
+        .maybeSingle();
+      const path = `${studentId}/apto-${Date.now()}.${ext}`;
+      const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type });
+      if (uploadError) throw new RepositoryError("save_failed");
+      const { error } = await client
+        .from("medical_certificates")
+        .upsert({ student_id: studentId, file_path: path, issued_on: issuedOn, uploaded_at: new Date().toISOString() });
+      if (error) {
+        await bucket.remove([path]);
+        throw new RepositoryError("save_failed");
+      }
+      // Sensitive file: do not keep the replaced one.
+      if (previous) await bucket.remove([previous.file_path]);
+    },
+    async getCertificateUrl(filePath) {
+      const { data, error } = await client.storage.from("medical").createSignedUrl(filePath, 60);
+      if (error || !data) throw new RepositoryError("load_failed");
+      return data.signedUrl;
     },
     async getMySubscription() {
       const userId = await sessionUserId();
